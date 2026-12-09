@@ -205,7 +205,7 @@ struct AppearanceSettingsPane: View {
   @ViewBuilder
   private func screenPicker(for position: PopupPosition) -> some View {
     let screenBinding: Binding<Int> = Binding {
-      return popupScreen
+      selectedScreenIndex
     } set: {
       popupScreen = $0
       popupAt = position
@@ -221,11 +221,15 @@ struct AppearanceSettingsPane: View {
       }
     } label: {
       if popupAt == position {
-        Text("\(position.description) (\(labelForScreen(index: popupScreen)))")
+        Text("\(position.description) (\(labelForScreen(index: selectedScreenIndex)))")
       } else {
         Text(position.description)
       }
     }
+  }
+
+  private var selectedScreenIndex: Int {
+    NSScreen.resolvedPopupScreenIndex(popupScreen, screenCount: screens.count)
   }
 
   private func labelForScreen(index screenIndex: Int) -> String {

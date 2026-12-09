@@ -3,11 +3,13 @@ import Defaults
 
 extension NSScreen {
   static var forPopup: NSScreen? {
-    let desiredScreen = Defaults[.popupScreen]
-    if desiredScreen == 0 || desiredScreen > NSScreen.screens.count {
-      return NSScreen.main
-    } else {
-      return NSScreen.screens[desiredScreen - 1]
-    }
+    let screens = NSScreen.screens
+    let index = resolvedPopupScreenIndex(Defaults[.popupScreen], screenCount: screens.count)
+    return index == 0 ? NSScreen.main : screens[index - 1]
+  }
+
+  static func resolvedPopupScreenIndex(_ storedIndex: Int, screenCount: Int) -> Int {
+    guard storedIndex > 0, storedIndex <= screenCount else { return 0 }
+    return storedIndex
   }
 }

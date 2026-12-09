@@ -187,6 +187,23 @@ final class SettingsWindowTests: XCTestCase {
     XCTAssertEqual(restored.size, visible.size)
   }
 
+  func testUnavailablePopupScreenFallsBackWithoutForgettingTheSavedDisplay() {
+    let screen = storedPreference(.popupScreen)
+    screen.wrappedValue = 3
+    XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(screen.wrappedValue, screenCount: 2), 0)
+    XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(screen.wrappedValue, screenCount: 3), 3)
+    XCTAssertEqual(screen.wrappedValue, 3)
+  }
+
+  func testPopupScreenResolutionHandlesOutOfRangeValues() {
+    for stored in [Int.min, -1, 0, 3, Int.max] {
+      XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(stored, screenCount: 2), 0)
+    }
+    XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(1, screenCount: 0), 0)
+    XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(1, screenCount: 2), 1)
+    XCTAssertEqual(NSScreen.resolvedPopupScreenIndex(2, screenCount: 2), 2)
+  }
+
   func testClampingPreservesValidUserFrameOnAnotherDisplay() {
     let visible = NSRect(x: -1440, y: -100, width: 1440, height: 900)
     let userFrame = NSRect(x: -1200, y: 0, width: 900, height: 650)
