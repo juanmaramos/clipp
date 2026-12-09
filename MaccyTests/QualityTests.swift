@@ -22,6 +22,14 @@ final class QualityTests: XCTestCase {
     try FileManager.default.removeItem(at: temporaryHome)
   }
 
+  func testAppLaunchPreparesTheUpdaterWithoutEnablingTestUpdateChecks() {
+    XCTAssertTrue(CommandLine.arguments.contains("enable-testing"))
+    let updater = SoftwareUpdater.shared
+    XCTAssertTrue(updater.isPrepared)
+    XCTAssertFalse(updater.allowsUpdateChecks)
+    XCTAssertFalse(updater.automaticallyChecksForUpdates)
+  }
+
   func testMigrationPreservesChoicesAndOtherMarkers() {
     preferences.setPersistentDomain([
       "migrations": ["clipp_v1.0_defaults": true, "other-migration": true],

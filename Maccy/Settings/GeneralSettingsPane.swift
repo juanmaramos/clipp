@@ -24,10 +24,10 @@ struct GeneralSettingsPane: View {
         LaunchAtLogin.Toggle { Text("LaunchAtLogin", tableName: "GeneralSettings") }
         Toggle(isOn: $updater.automaticallyChecksForUpdates) {
           Text("CheckForUpdates", tableName: "GeneralSettings")
-        }.disabled(updater.isDevelopmentBuild)
+        }.disabled(!updater.allowsUpdateChecks)
         Button(action: { updater.checkForUpdates() }) {
           Text("CheckNow", tableName: "GeneralSettings")
-        }.disabled(updater.isDevelopmentBuild)
+        }.disabled(!updater.allowsUpdateChecks)
         if updater.isDevelopmentBuild {
           Text("Development builds use separate data and do not install public updates.")
             .font(.caption).foregroundStyle(.secondary)
