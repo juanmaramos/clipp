@@ -1,4 +1,5 @@
 import AppKit
+import Defaults
 import enum Settings.Settings
 import SwiftUI
 import XCTest
@@ -27,6 +28,94 @@ final class SettingsWindowTests: XCTestCase {
         ScrollView { Text(String(repeating: "A long translated description with multiple lines. ", count: 100)) }
       }
     ], preferences: preferences)
+  }
+
+  private func storedPreference<Value>(_ original: Defaults.Key<Value>) -> Binding<Value> {
+    let key = Defaults.Key(original.name, default: original.defaultValue, suite: preferences)
+    return Binding(get: { Defaults[key] }, set: { Defaults[key] = $0 })
+  }
+
+  func testSearchFieldPickerPreservesTheExistingSearchPreferences() {
+    let isShown = storedPreference(.showSearch)
+    let remembered = storedPreference(.searchVisibility)
+    isShown.wrappedValue = false
+    remembered.wrappedValue = .duringSearch
+    let picker = AppearanceSettingsPane.visibleSelection(isShown: isShown, remembered: remembered)
+    XCTAssertNil(picker.wrappedValue)
+
+    picker.wrappedValue = .always
+    XCTAssertTrue(isShown.wrappedValue)
+    XCTAssertEqual(remembered.wrappedValue, .always)
+    XCTAssertEqual(picker.wrappedValue, .always)
+
+    picker.wrappedValue = .duringSearch
+    XCTAssertTrue(isShown.wrappedValue)
+    XCTAssertEqual(remembered.wrappedValue, .duringSearch)
+
+    picker.wrappedValue = nil
+    XCTAssertFalse(isShown.wrappedValue)
+    XCTAssertEqual(remembered.wrappedValue, .duringSearch)
+    XCTAssertNil(picker.wrappedValue)
+  }
+
+  func testMenuIconPickerRemembersTheIconWhenItIsHidden() {
+    let isShown = storedPreference(.showInStatusBar)
+    let remembered = storedPreference(.menuIcon)
+    let picker = AppearanceSettingsPane.visibleSelection(isShown: isShown, remembered: remembered)
+
+    isShown.wrappedValue = false
+    remembered.wrappedValue = .scissors
+    XCTAssertNil(picker.wrappedValue)
+    isShown.wrappedValue = true
+    XCTAssertEqual(picker.wrappedValue, .scissors)
+
+    for icon in MenuIcon.allCases {
+      picker.wrappedValue = icon
+      XCTAssertTrue(isShown.wrappedValue)
+      XCTAssertEqual(remembered.wrappedValue, icon)
+      XCTAssertEqual(picker.wrappedValue, icon)
+
+      picker.wrappedValue = nil
+      XCTAssertFalse(isShown.wrappedValue)
+      XCTAssertEqual(remembered.wrappedValue, icon)
+      XCTAssertNil(picker.wrappedValue)
+    }
+  }
+
+  func testSearchFieldVisibilityFollowsThePickerWhileTyping() {
+    let appState = AppState.shared
+    let previousHistory = appState.history
+    let previousSelection = appState.selection
+    let previousVisibility = Defaults[.showSearch]
+    let previousMode = Defaults[.searchVisibility]
+    let history = History()
+    appState.history = history
+    defer {
+      appState.history = previousHistory
+      appState.selection = previousSelection
+      Defaults[.showSearch] = previousVisibility
+      Defaults[.searchVisibility] = previousMode
+    }
+
+    let picker = AppearanceSettingsPane.visibleSelection(
+      isShown: Binding(get: { Defaults[.showSearch] }, set: { Defaults[.showSearch] = $0 }),
+      remembered: Binding(get: { Defaults[.searchVisibility] }, set: { Defaults[.searchVisibility] = $0 })
+    )
+    let modes: [(selection: SearchVisibility?, empty: Bool, typing: Bool)] = [
+      (.always, true, true),
+      (.duringSearch, false, true),
+      (nil, false, false)
+    ]
+    for mode in modes {
+      picker.wrappedValue = mode.selection
+      history.searchQuery = ""
+      history.flushPendingSearch()
+      XCTAssertEqual(appState.searchVisible, mode.empty)
+      history.searchQuery = "clipboard"
+      history.flushPendingSearch()
+      XCTAssertEqual(appState.searchVisible, mode.typing)
+      XCTAssertEqual(history.searchQuery, "clipboard")
+    }
   }
 
   func testSwitchingBetweenDifferentContentsKeepsUserFrameAndSingleVisiblePane() throws {

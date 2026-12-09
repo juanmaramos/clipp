@@ -11,6 +11,7 @@ All notable changes to Clipp will be documented in this file.
 - Update Sparkle to 2.10.1 for security fixes and sign releases with the tool from the same Sparkle package used to build Clipp.
 - Add creator credit and a project link to About Clipp and General settings.
 - Explain what pins save, how to add them, and what you can edit in Pins settings.
+- Simplify the Search field and Menu bar icon controls in Appearance.
 
 ## 2.7.5 — 2026-10-09
 

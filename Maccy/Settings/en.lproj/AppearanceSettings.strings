@@ -8,7 +8,9 @@
 "PopupAtLastLocationReset" = "Reset position";
 "PopupAtTooltip" = "Change the location where popup appears.\nDefault: Cursor.";
 "SearchVisibilityAlways" = "Always";
-"SearchVisibilityDuringSearch" = "During search";
+"SearchVisibilityDuringSearch" = "When typing";
+"SearchVisibilityNever" = "Never";
+"SearchFieldHelp" = "Type in Clipp to filter the list, even when the field is hidden.";
 "ActiveScreen" = "Active screen";
 "PinTo" = "Pin to:";
 "PinToTop" = "Top";
@@ -26,10 +28,14 @@
 "HighlightMatchesTooltip" = "Change the highlighting style for search matches.\nDefault: Color.";
 "ShowSpecialSymbols" = "Show special symbols";
 "ShowSpecialSymbolsTooltip" = "Show newlines, tabs, leading and trailing spaces via special symbols.";
-"ShowMenuIcon" = "Show menu icon";
+"ShowMenuIcon" = "Menu bar icon";
+"MenuIconHidden" = "Don’t show";
+"MenuIconClipboard" = "Clipboard";
+"MenuIconScissors" = "Scissors";
+"MenuIconPaperclip" = "Paperclip";
 "NotifyOnCopy" = "Show notifications when copying";
 "ShowRecentCopyInMenuBar" = "Show recent copy next to menu icon";
-"ShowSearchField" = "Show search field";
+"ShowSearchField" = "Search field";
 "ShowTitleBeforeSearchField" = "Show title before search field";
 "ShowApplicationIcons" = "Show application icons";
 "ShowFooter" = "Show footer";

@@ -21,6 +21,10 @@ struct AppearanceSettingsPane: View {
 
   @State private var screens = NSScreen.screens
 
+  private let searchFieldHelp = String(localized: "SearchFieldHelp",
+                                       defaultValue: "Type in Clipp to filter the list, even when the field is hidden.",
+                                       table: "AppearanceSettings")
+
   private let imageHeightFormatter: NumberFormatter = {
     let formatter = NumberFormatter()
     formatter.minimum = 1
@@ -39,6 +43,19 @@ struct AppearanceSettingsPane: View {
     Form {
       LabeledContent(String(localized: "PopupAt", table: "AppearanceSettings")) {
         HStack {
+          if popupAt == .lastPosition {
+            Button {
+              _windowPosition.reset()
+            } label: {
+              Image(systemName: "arrow.uturn.backward.circle.fill")
+                .imageScale(.large)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("PopupAtLastLocationReset", tableName: "AppearanceSettings"))
+            .help(Text("PopupAtLastLocationReset", tableName: "AppearanceSettings"))
+            .disabled(windowPosition == _windowPosition.defaultValue)
+          }
+
           Picker("", selection: $popupAt) {
             ForEach(PopupPosition.allCases) { position in
               if position == .center || position == .lastPosition, screens.count > 1 {
@@ -49,20 +66,7 @@ struct AppearanceSettingsPane: View {
             }
           }
           .labelsHidden()
-          .frame(width: 141, alignment: .leading)
           .help(Text("PopupAtTooltip", tableName: "AppearanceSettings"))
-
-          if popupAt == .lastPosition {
-            Button {
-              _windowPosition.reset()
-            } label: {
-              Image(systemName: "arrow.uturn.backward.circle.fill")
-                .imageScale(.large)
-            }
-            .buttonStyle(.borderless)
-            .help(Text("PopupAtLastLocationReset", tableName: "AppearanceSettings"))
-            .disabled(windowPosition == _windowPosition.defaultValue)
-          }
         }
       }
 
@@ -73,7 +77,6 @@ struct AppearanceSettingsPane: View {
           }
         }
         .labelsHidden()
-        .frame(width: 141, alignment: .leading)
         .help(Text("PinToTooltip", tableName: "AppearanceSettings"))
       }
 
@@ -104,7 +107,6 @@ struct AppearanceSettingsPane: View {
           }
         }
         .labelsHidden()
-        .frame(width: 141, alignment: .leading)
         .help(Text("HighlightMatchesTooltip", tableName: "AppearanceSettings"))
       }
 
@@ -114,41 +116,42 @@ struct AppearanceSettingsPane: View {
         }
         .help(Text("ShowSpecialSymbolsTooltip", tableName: "AppearanceSettings"))
 
-        HStack {
-          Defaults.Toggle(key: .showInStatusBar) {
-            Text("ShowMenuIcon", tableName: "AppearanceSettings")
-          }
-
-          Picker("", selection: $menuIcon) {
-            ForEach(MenuIcon.allCases) { icon in
+        Picker(selection: Self.visibleSelection(isShown: $showInStatusBar, remembered: $menuIcon)) {
+          Text(String(localized: "MenuIconHidden", defaultValue: "Don’t show", table: "AppearanceSettings"))
+            .tag(nil as MenuIcon?)
+          ForEach(MenuIcon.allCases) { icon in
+            Label {
+              Text(icon.title)
+            } icon: {
               Image(nsImage: icon.image)
             }
+            .tag(icon as MenuIcon?)
           }
-          .labelsHidden()
-          .scaledToFit()
-          .disabled(!showInStatusBar)
-          .controlSize(.small)
+        } label: {
+          Text("ShowMenuIcon", tableName: "AppearanceSettings")
         }
 
         Defaults.Toggle(key: .notifyOnCopy) {
           Text("NotifyOnCopy", tableName: "AppearanceSettings")
         }
 
-        HStack {
-          Defaults.Toggle(key: .showSearch) {
+        Picker(selection: Self.visibleSelection(isShown: $showSearch, remembered: $searchVisibility)) {
+          ForEach(SearchVisibility.allCases) { visibility in
+            Text(visibility.description).tag(visibility as SearchVisibility?)
+          }
+          Text(String(localized: "SearchVisibilityNever", defaultValue: "Never", table: "AppearanceSettings"))
+            .tag(nil as SearchVisibility?)
+        } label: {
+          VStack(alignment: .leading, spacing: 4) {
             Text("ShowSearchField", tableName: "AppearanceSettings")
+            Text(searchFieldHelp)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
           }
-
-          Picker("", selection: $searchVisibility) {
-            ForEach(SearchVisibility.allCases) { type in
-              Text(type.description)
-            }
-          }
-          .labelsHidden()
-          .scaledToFit()
-          .disabled(!showSearch)
-          .controlSize(.small)
         }
+        .accessibilityLabel(Text("ShowSearchField", tableName: "AppearanceSettings"))
+        .accessibilityHint(Text(searchFieldHelp))
         Defaults.Toggle(key: .showTitle) {
           Text("ShowTitleBeforeSearchField", tableName: "AppearanceSettings")
         }
@@ -159,16 +162,27 @@ struct AppearanceSettingsPane: View {
         Defaults.Toggle(key: .showFooter) {
           Text("ShowFooter", tableName: "AppearanceSettings")
         }
-        Text("OpenPreferencesWarning", tableName: "AppearanceSettings")
-          .opacity(showFooter ? 0 : 1)
-          .fixedSize(horizontal: false, vertical: true)
-          .controlSize(.small)
-          .foregroundStyle(.gray)
+      } footer: {
+        if !showFooter {
+          Text("OpenPreferencesWarning", tableName: "AppearanceSettings")
+            .fixedSize(horizontal: false, vertical: true)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
       }
     }
     .formStyle(.grouped)
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
       screens = NSScreen.screens
+    }
+  }
+
+  static func visibleSelection<Value>(isShown: Binding<Bool>, remembered: Binding<Value>) -> Binding<Value?> {
+    Binding {
+      isShown.wrappedValue ? remembered.wrappedValue : nil
+    } set: { selection in
+      if let selection { remembered.wrappedValue = selection }
+      isShown.wrappedValue = selection != nil
     }
   }
 
