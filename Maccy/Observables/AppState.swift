@@ -208,6 +208,7 @@ class AppState: Sendable {
     }
   }
 
+  @MainActor
   func openAbout() {
     about.openAbout(nil)
   }
