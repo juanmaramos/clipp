@@ -23,12 +23,10 @@ struct FooterView: View {
       } else {
         FooterItemView(item: footer.settings)
         FooterItemView(item: footer.about)
-        sectionDivider
         ZStack {
           FooterItemView(item: footer.clearHistory)
           FooterItemView(item: footer.clearHistoryAndPins)
         }
-        sectionDivider
         FooterItemView(item: footer.quit)
       }
     }
