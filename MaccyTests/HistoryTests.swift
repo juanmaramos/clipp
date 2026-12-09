@@ -232,6 +232,73 @@ class HistoryTests: XCTestCase {
     XCTAssertEqual(history.items, [bar])
   }
 
+  func testGetIntentRejectsOutOfBoundsPositions() async throws {
+    let intent = Get()
+    intent.selected = false
+    await assertMissingHistoryPositions { number in
+      intent.number = number
+      _ = try await intent.perform()
+    }
+    intent.number = 1
+    let result = try await intent.perform()
+    XCTAssertEqual(result.value?.text, "example")
+  }
+
+  func testSelectIntentRejectsOutOfBoundsPositions() async {
+    let intent = Select()
+    await assertMissingHistoryPositions { number in
+      intent.number = number
+      _ = try await intent.perform()
+    }
+    XCTAssertEqual(history.items.map(\.title), ["example"])
+  }
+
+  func testDeleteIntentRejectsOutOfBoundsPositions() async throws {
+    let intent = Delete()
+    await assertMissingHistoryPositions { number in
+      intent.number = number
+      _ = try await intent.perform()
+    }
+    XCTAssertEqual(history.items.map(\.title), ["example"])
+    intent.number = 1
+    _ = try await intent.perform()
+    XCTAssertTrue(history.items.isEmpty)
+  }
+
+  func testGetIntentExportsEachImageToItsOwnTemporaryFile() throws {
+    let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let existing = directory.appending(path: "image.png")
+    let existingData = Data([0])
+    try existingData.write(to: existing)
+    let firstData = Data([1])
+    let secondData = Data([2])
+    let first = try Get.exportImage(firstData, to: directory)
+    let second = try Get.exportImage(secondData, to: directory)
+    XCTAssertNotEqual(first, second)
+    XCTAssertEqual(try Data(contentsOf: first), firstData)
+    XCTAssertEqual(try Data(contentsOf: second), secondData)
+    XCTAssertEqual(try Data(contentsOf: existing), existingData)
+  }
+
+  private func assertMissingHistoryPositions(_ perform: (Int) async throws -> Void,
+                                             file: StaticString = #filePath, line: UInt = #line) async {
+    for (count, positions) in [(0, [1]), (1, [0, -1, 2, Int.min, Int.max])] {
+      if count == 1 { history.add(historyItem("example")) }
+      for position in positions {
+        do {
+          try await perform(position)
+          XCTFail("Expected no item at position \(position) in history of size \(count)", file: file, line: line)
+        } catch AppIntentError.notFound {
+          // Invalid Shortcut parameters must surface as a recoverable intent error.
+        } catch {
+          XCTFail("Unexpected error: \(error)", file: file, line: line)
+        }
+      }
+    }
+  }
+
   private func historyItem(_ value: String) -> HistoryItem {
     let contents = [
       HistoryItemContent(

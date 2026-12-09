@@ -24,6 +24,12 @@ class History { // swiftlint:disable:this type_body_length
   var pinnedItems: [HistoryItemDecorator] { items.filter(\.isPinned) }
   var unpinnedItems: [HistoryItemDecorator] { items.filter(\.isUnpinned) }
 
+  @MainActor
+  func item(atPosition position: Int) -> HistoryItemDecorator? {
+    guard position > 0, position <= items.count else { return nil }
+    return items[position - 1]
+  }
+
   var searchQuery: String = "" {
     didSet {
       throttler.throttle { [self] in

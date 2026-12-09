@@ -243,33 +243,9 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
-          SIGN_UPDATE=""
-
-          # Prefer the tool from the same derived data path used by xcodebuild.
-          while IFS= read -r candidate; do
-            if [ -x "$candidate" ]; then
-              SIGN_UPDATE="$candidate"
-              break
-            fi
-          done < <(find build/SourcePackages -type f -name sign_update 2>/dev/null)
-
-          # Backward-compatible fallback for legacy DerivedData layout.
-          if [ -z "$SIGN_UPDATE" ]; then
-            for candidate in /Users/runner/Library/Developer/Xcode/DerivedData/*/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update; do
-              if [ -x "$candidate" ]; then SIGN_UPDATE="$candidate"; break; fi
-            done
-          fi
-
-          if [ -z "$SIGN_UPDATE" ]; then
-            echo "sign_update not found in DerivedData, downloading Sparkle tools..."
-            SPARKLE_VERSION="2.7.5"
-            curl -fL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" -o sparkle.tar.xz
-            mkdir -p sparkle_tools && tar -xf sparkle.tar.xz -C sparkle_tools
-            SIGN_UPDATE=$(find sparkle_tools -type f -name sign_update | head -1)
-          fi
-
-          if [ -z "$SIGN_UPDATE" ] || [ ! -x "$SIGN_UPDATE" ]; then
-            echo "❌ Unable to locate executable sign_update tool"
+          SIGN_UPDATE="build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+          if [ ! -x "$SIGN_UPDATE" ]; then
+            echo "❌ The Sparkle package used to build Clipp did not provide sign_update"
             exit 1
           fi
 
@@ -278,19 +254,8 @@ jobs:
           trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
           printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
 
-          SIGNATURE_OUTPUT=$("$SIGN_UPDATE" Clipp.zip --account clipp -f "$SPARKLE_KEY_FILE" 2>/dev/null || "$SIGN_UPDATE" Clipp.zip -f "$SPARKLE_KEY_FILE")
+          SPARKLE_SIGNATURE=$("$SIGN_UPDATE" -p -f "$SPARKLE_KEY_FILE" Clipp.zip)
           rm -f "$SPARKLE_KEY_FILE"
-
-          SPARKLE_SIGNATURE=$(printf '%s\n' "$SIGNATURE_OUTPUT" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
-          if [ -z "$SPARKLE_SIGNATURE" ]; then
-            SPARKLE_SIGNATURE=$(printf '%s\n' "$SIGNATURE_OUTPUT" | awk 'NF { print $1; exit }')
-          fi
-
-          if [ -z "$SPARKLE_SIGNATURE" ]; then
-            echo "❌ Unable to parse Sparkle signature"
-            printf '%s\n' "$SIGNATURE_OUTPUT"
-            exit 1
-          fi
 
           swift scripts/verify-update.swift Clipp.zip build/Build/Products/Release/Clipp.app/Contents/Info.plist "$SPARKLE_SIGNATURE"
           echo "SPARKLE_SIGNATURE=$SPARKLE_SIGNATURE" >> "$GITHUB_ENV"

@@ -160,6 +160,38 @@ final class SnippetTests: XCTestCase {
     }
   }
 
+  func testMatchesShortcutWithShiftedPunctuationOnTapRunLoop() async throws {
+    var colon: CGEvent?
+    // The colon key varies by keyboard layout. Use a virtual key without overriding its Unicode text.
+    for code in 0..<CGKeyCode(64) {
+      let event = try keyboardEvent(code, down: true)
+      event.flags = .maskShift
+      if NSEvent(cgEvent: event)?.characters == ":" {
+        colon = event
+        break
+      }
+    }
+    guard let colon else { throw XCTSkip("The active keyboard layout has no Shift-only colon key.") }
+
+    let snippet = SnippetDefinition(name: "Email", abbreviation: ":gm", content: "person@example.com", isEnabled: true)
+    let handled = expectation(description: "Shift-produced colon starts the shortcut")
+    let runtime = ExpansionEventTapRuntime { candidate in
+      XCTAssertEqual(candidate.match.snippet, snippet)
+      XCTAssertEqual(candidate.match.typedText, ":gm")
+      handled.fulfill()
+    }
+    let driver = try ExpansionTapTestSource(runtime: runtime)
+    await runtime.updatePolicy(ExpansionTapPolicy(enabled: true, snippets: [snippet], applicationPID: 42,
+                                                   applicationIdentifier: "test.app",
+                                                   validUntil: ContinuousClock.now.advanced(by: .seconds(5))))
+    await runtime.startForTesting(source: try XCTUnwrap(driver.source))
+    XCTAssertEqual(driver.send(.keyDown, colon), true)
+    XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(5, down: true, characters: "g")), true)
+    XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(46, down: true, characters: "m")), true)
+    await fulfillment(of: [handled], timeout: 1)
+    await runtime.shutdown()
+  }
+
   func testIdleShortcutPassesOnRegisteredTapRunloopWhileMainActorIsBlocked() async throws {
     let runtime = ExpansionEventTapRuntime(candidateHandler: { _ in })
     let driver = try ExpansionTapTestSource(runtime: runtime)
