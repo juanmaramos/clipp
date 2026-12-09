@@ -2,6 +2,11 @@
 
 All notable changes to Clipp will be documented in this file.
 
+## 2.7.8
+
+- Fix a crash in typed shortcut processing after returning to another app.
+- Keep popup actions together beneath a single divider.
+
 ## 2.7.7
 
 - Always ask before clearing clipboard history and pins. The confirmation explains that snippets are kept.

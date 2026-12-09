@@ -161,21 +161,9 @@ final class SnippetTests: XCTestCase {
     }
   }
 
-  func testMatchesShortcutWithShiftedPunctuationOnTapRunLoop() async throws {
-    var colon: CGEvent?
-    // The colon key varies by keyboard layout. Use a virtual key without overriding its Unicode text.
-    for code in 0..<CGKeyCode(64) {
-      let event = try keyboardEvent(code, down: true)
-      event.flags = .maskShift
-      if NSEvent(cgEvent: event)?.characters == ":" {
-        colon = event
-        break
-      }
-    }
-    guard let colon else { throw XCTSkip("The active keyboard layout has no Shift-only colon key.") }
-
+  func testMatchesShiftedUnicodePayloadOnTapRunLoop() async throws {
     let snippet = SnippetDefinition(name: "Email", abbreviation: ":gm", content: "person@example.com", isEnabled: true)
-    let handled = expectation(description: "Shift-produced colon starts the shortcut")
+    let handled = expectation(description: "Unicode payload starts the shortcut")
     let runtime = ExpansionEventTapRuntime { candidate in
       XCTAssertEqual(candidate.match.snippet, snippet)
       XCTAssertEqual(candidate.match.typedText, ":gm")
@@ -186,10 +174,40 @@ final class SnippetTests: XCTestCase {
                                                    applicationIdentifier: "test.app",
                                                    validUntil: ContinuousClock.now.advanced(by: .seconds(5))))
     await runtime.startForTesting(source: try XCTUnwrap(driver.source))
+    // Hardware events supply translated text. Synthetic events need an explicit payload.
+    let colon = try keyboardEvent(41, down: true, characters: ":")
+    colon.flags = .maskShift
     XCTAssertEqual(driver.send(.keyDown, colon), true)
     XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(5, down: true, characters: "g")), true)
     XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(46, down: true, characters: "m")), true)
     await fulfillment(of: [handled], timeout: 1)
+    await runtime.shutdown()
+  }
+
+  func testTextlessVirtualKeyPassesThroughAndResetsMatchOnTapRunLoop() async throws {
+    let snippet = SnippetDefinition(name: "Test", abbreviation: "ab", content: "expanded",
+                                    isEnabled: true, waitsForSpace: true)
+    let runtime = ExpansionEventTapRuntime { _ in XCTFail("A textless key must interrupt the typed shortcut") }
+    let driver = try ExpansionTapTestSource(runtime: runtime)
+    await runtime.updatePolicy(ExpansionTapPolicy(enabled: true, snippets: [snippet], applicationPID: 42,
+                                                   applicationIdentifier: "test.app",
+                                                   validUntil: ContinuousClock.now.advanced(by: .seconds(5))))
+    await runtime.startForTesting(source: try XCTUnwrap(driver.source))
+
+    for finishWithText in [false, true] {
+      XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(0, down: true, characters: "a")), true)
+      let rawB = try keyboardEvent(11, down: true)
+      var unit: UniChar = 0
+      var length = 0
+      rawB.keyboardSetUnicodeString(stringLength: 0, unicodeString: &unit)
+      rawB.keyboardGetUnicodeString(maxStringLength: 1, actualStringLength: &length, unicodeString: &unit)
+      XCTAssertEqual(length, 0)
+      XCTAssertEqual(driver.send(.keyDown, rawB), true)
+      if finishWithText {
+        XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(11, down: true, characters: "b")), true)
+      }
+      XCTAssertEqual(driver.send(.keyDown, try keyboardEvent(49, down: true, characters: " ")), true)
+    }
     await runtime.shutdown()
   }
 

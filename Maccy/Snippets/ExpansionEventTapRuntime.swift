@@ -1,5 +1,4 @@
-import AppKit
-import Carbon
+import CoreGraphics
 import Foundation
 
 struct ExpansionTapPolicy: Equatable {
@@ -391,11 +390,16 @@ final class ExpansionEventTapRuntime: @unchecked Sendable {
       matcher.reset()
       return unchanged
     }
-    // AppKit applies the keyboard layout and modifiers to the virtual key.
-    guard let text = NSEvent(cgEvent: event)?.characters, !text.isEmpty else {
+    // AppKit character lookup can call main-thread-only input services from this tap thread.
+    var characters = [UniChar](repeating: 0, count: 32)
+    var length = 0
+    event.keyboardGetUnicodeString(maxStringLength: characters.count, actualStringLength: &length,
+                                   unicodeString: &characters)
+    guard length > 0, length <= characters.count else {
       matcher.reset()
       return unchanged
     }
+    let text = String(decoding: characters.prefix(length), as: UTF16.self)
     guard let match = matcher.append(text, snippets: policy.snippets) else { return unchanged }
     guard candidateDeliveryToken == nil else { matcher.reset(); return unchanged }
 
