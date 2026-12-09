@@ -2,6 +2,12 @@
 
 All notable changes to Clipp will be documented in this file.
 
+## 2.7.7
+
+- Always ask before clearing clipboard history and pins. The confirmation explains that snippets are kept.
+- Reorder the popup actions to Settings, About Clipp, history clearing, and Quit Clipp. Only the visible clear action is available to clicks, keyboard navigation, and accessibility controls.
+- Remove the app name from the popup header and use Search history or Search snippets as the field placeholder.
+
 ## 2.7.6
 
 - Match shifted punctuation in typed shortcuts using the active keyboard layout.
