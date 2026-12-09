@@ -6,7 +6,7 @@
     <description>Most recent changes with links to updates.</description>
     <language>en</language>
     <item>
-      <title>Clipp 2.7.6 (build 68)</title>
+      <title>Clipp 2.7.7 (build 69)</title>
       <description>
         <![CDATA[
           <ul>
@@ -14,15 +14,15 @@
           </ul>
         ]]>
       </description>
-      <pubDate>Wed, 09 Dec 2026 19:14:07 +0000</pubDate>
-      <sparkle:releaseNotesLink>https://github.com/juanmaramos/clipp/releases/tag/v2.7.6-build.68</sparkle:releaseNotesLink>
+      <pubDate>Wed, 09 Dec 2026 19:57:25 +0000</pubDate>
+      <sparkle:releaseNotesLink>https://github.com/juanmaramos/clipp/releases/tag/v2.7.7-build.69</sparkle:releaseNotesLink>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <enclosure
-        url="https://github.com/juanmaramos/clipp/releases/download/v2.7.6-build.68/Clipp.zip"
-        sparkle:version="68"
-        sparkle:shortVersionString="2.7.6"
-        sparkle:edSignature="zJWYYxqfpfwcVb/o0d+G1VL8sQK0Mvhpc9hYqVg80Jdj2fXhDJrvGFvxywFgRnR3WQ4wqu3jA6ZCHakP2nBPCA=="
-        length="6978490"
+        url="https://github.com/juanmaramos/clipp/releases/download/v2.7.7-build.69/Clipp.zip"
+        sparkle:version="69"
+        sparkle:shortVersionString="2.7.7"
+        sparkle:edSignature="5MuM3eNd8WvKyeFN8FFWroc+vpXciRE+kRzA5oiH077ZqW6ueEtzcbyFFLN0ifR1zcQ87XsmSMZ3OUbTOoU6Bw=="
+        length="6970849"
         type="application/octet-stream"
       />
     </item>
