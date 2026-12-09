@@ -4,8 +4,11 @@
 "Images" = "Images";
 "Text" = "Text";
 "SaveDescription" = "Change what types of copied content should be stored.";
-"Size" = "Size:";
-"SizeTooltip" = "Number of history items to keep.\nDefault: 200.";
+"Size" = "History limit";
+"SizeTooltip" = "Maximum number of unpinned history items to keep.";
+"HistoryLimitHelp" = "Pins don’t count toward this limit.";
+"HistoryLimitSingleUnit" = "item";
+"HistoryLimitUnit" = "items";
 "CurrentSizeTooltip" = "Current size on disk.";
 "SortBy" = "Sort by:";
 "LastCopiedAt" = "Time of last copy";

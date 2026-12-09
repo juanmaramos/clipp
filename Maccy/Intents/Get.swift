@@ -16,8 +16,6 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
   @Parameter(title: "Number", default: 1)
   var number: Int
 
-  private let positionOffset = 1
-
   static var parameterSummary: some ParameterSummary {
     When(\.$selected, .equalTo, false) {
       Summary {
@@ -31,18 +29,11 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
     }
   }
 
+  @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<HistoryItemAppEntity> {
-    var item: HistoryItem?
-    if selected {
-      item = AppState.shared.history.selectedItem?.item
-    } else {
-      let index = number - positionOffset
-      if AppState.shared.history.items.count >= index {
-        item = AppState.shared.history.items[index].item
-      }
-    }
-
-    guard let item else {
+    let history = AppState.shared.history
+    let entry = selected ? history.selectedItem : history.item(atPosition: number)
+    guard let item = entry?.item else {
       throw AppIntentError.notFound
     }
 
@@ -58,9 +49,7 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
     }
 
     if let imageData = item.imageData {
-      let file = URL.documentsDirectory.appending(path: "image.png")
-      try imageData.write(to: file, options: [.atomic, .completeFileProtection])
-      intentItem.image = file
+      intentItem.image = try Self.exportImage(imageData)
     }
 
     if let rtf = item.rtfData {
@@ -68,5 +57,11 @@ struct Get: AppIntent, CustomIntentMigratedAppIntent {
     }
 
     return .result(value: intentItem)
+  }
+
+  static func exportImage(_ data: Data, to directory: URL = .temporaryDirectory) throws -> URL {
+    let file = directory.appending(path: "Clipp-\(UUID().uuidString).png")
+    try data.write(to: file, options: [.atomic, .completeFileProtection])
+    return file
   }
 }

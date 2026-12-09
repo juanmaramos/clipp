@@ -33,7 +33,7 @@ class Clipboard {
   private var enabledTypes: Set<NSPasteboard.PasteboardType> { Defaults[.enabledPasteboardTypes] }
   private var disabledTypes: Set<NSPasteboard.PasteboardType> { supportedTypes.subtracting(enabledTypes) }
 
-  private var sourceApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+  var sourceApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
 
   init(pasteboard: NSPasteboard = CommandLine.arguments.contains("enable-testing") ? .withUniqueName() : .general) {
     self.pasteboard = pasteboard
@@ -42,10 +42,6 @@ class Clipboard {
 
   func onNewCopy(_ hook: @escaping OnNewCopyHook) {
     onNewCopyHooks.append(hook)
-  }
-
-  func clearHooks() {
-    onNewCopyHooks = []
   }
 
   func contains(_ item: HistoryItem) -> Bool {
@@ -60,7 +56,7 @@ class Clipboard {
   }
 
   func start() {
-    timer?.invalidate()
+    stop()
     timer = Timer.scheduledTimer(
       timeInterval: Defaults[.clipboardCheckInterval],
       target: self,
@@ -68,6 +64,11 @@ class Clipboard {
       userInfo: nil,
       repeats: true
     )
+  }
+
+  func stop() {
+    timer?.invalidate()
+    timer = nil
   }
 
   func restart() {
@@ -194,7 +195,8 @@ class Clipboard {
       return
     }
 
-    if let sourceAppBundle = sourceApp?.bundleIdentifier, shouldIgnore(sourceAppBundle) {
+    let sourceAppBundle = sourceApp?.bundleIdentifier
+    if shouldIgnore(sourceAppBundle) {
       return
     }
 
@@ -242,7 +244,7 @@ class Clipboard {
       catch { Storage.shared.errorMessage = "Could not save clipboard item: \(error.localizedDescription)"; return }
     }
 
-    historyItem.application = sourceApp?.bundleIdentifier
+    historyItem.application = sourceAppBundle
     historyItem.title = historyItem.generateTitle()
 
     onNewCopyHooks.forEach({ $0(historyItem) })
@@ -256,12 +258,9 @@ class Clipboard {
       !types.isDisjoint(with: ignoredTypes)
   }
 
-  private func shouldIgnore(_ sourceAppBundle: String) -> Bool {
-    if Defaults[.ignoreAllAppsExceptListed] {
-      return !Defaults[.ignoredApps].contains(sourceAppBundle)
-    } else {
-      return Defaults[.ignoredApps].contains(sourceAppBundle)
-    }
+  private func shouldIgnore(_ sourceAppBundle: String?) -> Bool {
+    let isListed = sourceAppBundle.map { Defaults[.ignoredApps].contains($0) } ?? false
+    return Defaults[.ignoreAllAppsExceptListed] ? !isListed : isListed
   }
 
   private func shouldIgnore(_ item: NSPasteboardItem) -> Bool {

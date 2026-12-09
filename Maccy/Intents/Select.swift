@@ -16,17 +16,15 @@ struct Select: AppIntent, CustomIntentMigratedAppIntent {
   @Parameter(title: "Number", default: 1, requestValueDialog: "What is the number of the item?")
   var number: Int
 
-  private let positionOffset = 1
-
+  @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<String> {
-    let items = AppState.shared.history.items
-    let index = number - positionOffset
-    guard items.count >= index else {
+    let history = AppState.shared.history
+    guard let item = history.item(atPosition: number) else {
       throw AppIntentError.notFound
     }
 
-    let value = items[index].title
-    await AppState.shared.history.select(items[index])
+    let value = item.title
+    history.select(item)
 
     return .result(value: value)
   }

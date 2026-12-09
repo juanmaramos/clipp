@@ -391,12 +391,11 @@ final class ExpansionEventTapRuntime: @unchecked Sendable {
       matcher.reset()
       return unchanged
     }
-    var characters = [UniChar](repeating: 0, count: 32)
-    var length = 0
-    event.keyboardGetUnicodeString(maxStringLength: characters.count, actualStringLength: &length,
-                                   unicodeString: &characters)
-    guard length > 0 else { matcher.reset(); return unchanged }
-    let text = String(utf16CodeUnits: characters, count: length)
+    // AppKit applies the keyboard layout and modifiers to the virtual key.
+    guard let text = NSEvent(cgEvent: event)?.characters, !text.isEmpty else {
+      matcher.reset()
+      return unchanged
+    }
     guard let match = matcher.append(text, snippets: policy.snippets) else { return unchanged }
     guard candidateDeliveryToken == nil else { matcher.reset(); return unchanged }
 

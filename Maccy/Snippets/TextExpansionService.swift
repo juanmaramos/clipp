@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Defaults
 import Observation
+import QuartzCore
 import Security
 
 @MainActor
@@ -249,9 +250,7 @@ final class TextExpansionService {
     if inserted {
       UsageStatistics.shared.recordExpansion(expandedCharacters: expansion.count,
                                              abbreviationCharacters: candidate.match.snippet.abbreviation.count)
-      showFeedback(name: candidate.match.snippet.name,
-                   bounds: currentField.bounds(for: CFRange(location: currentRange.location,
-                                                            length: rendered.utf16.count)))
+      showFeedback(name: candidate.match.snippet.name, text: expansion, at: currentRange.location, in: currentField)
     } else {
       status = "The target app did not confirm insertion. Check its text before continuing."
     }
@@ -337,7 +336,7 @@ final class TextExpansionService {
     let inserted = if let field, let insertionLocation { field.contains(text, at: insertionLocation) } else { false }
     await runtime.finishManualTransaction(transaction)
     if inserted, let field, let insertionLocation {
-      showFeedback(name: name, bounds: field.bounds(for: CFRange(location: insertionLocation, length: text.utf16.count)))
+      showFeedback(name: name, text: text, at: insertionLocation, in: field)
     }
   }
 
@@ -359,7 +358,7 @@ final class TextExpansionService {
     sound?.play()
   }
 
-  func showFeedback(name: String, bounds: CGRect?) {
+  private func showFeedback(name: String, text: String, at location: Int, in field: FocusedText) {
     if Defaults[.expansionSound] { playExpansionSound() }
     let style = Defaults[.expansionFeedback]
     guard style != "off" else { return }
@@ -367,28 +366,27 @@ final class TextExpansionService {
     feedbackPanel?.orderOut(nil)
     let screen = NSScreen.forPopup ?? NSScreen.main
     guard let screen else { return }
-    let frame: CGRect
-    let highlight = style == "highlight" && bounds != nil
-    if let bounds, highlight {
-      let top = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
-      frame = CGRect(x: bounds.minX - 3, y: top - bounds.maxY - 2,
-                     width: max(bounds.width + 6, 8), height: max(bounds.height + 4, 16))
-    } else {
-      // Keep feedback near the menu bar when the app does not expose text geometry.
-      frame = CGRect(x: screen.visibleFrame.maxX - 210, y: screen.visibleFrame.maxY - 45, width: 195, height: 32)
+    var tintFrame: CGRect?
+    if style == "highlight",
+       let bounds = PassingTint.singleLineBounds(for: text, at: location, querying: field.bounds(for:)) {
+      let screens = NSScreen.screens
+      let frame = PassingTint.frame(for: bounds, screenTop: screens.first?.frame.maxY ?? screen.frame.maxY)
+      if screens.contains(where: { $0.frame.contains(frame) }) { tintFrame = frame }
     }
+    // Keep the badge near the menu bar when the app does not expose single-line text geometry.
+    let frame = tintFrame ?? CGRect(x: screen.visibleFrame.maxX - 210, y: screen.visibleFrame.maxY - 45,
+                                    width: 195, height: 32)
+    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.level = .floating
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.ignoresMouseEvents = true
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    if highlight {
-      let view = NSView(frame: CGRect(origin: .zero, size: frame.size))
-      view.wantsLayer = true
-      view.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.18).cgColor
-      view.layer?.cornerRadius = 4
-      panel.contentView = view
+    let duration: Duration
+    if tintFrame != nil {
+      PassingTint.configure(panel, reduceMotion: reduceMotion)
+      duration = reduceMotion ? .milliseconds(200) : .seconds(PassingTint.sweepDuration)
     } else {
       let label = NSTextField(labelWithString: "Expanded · \(name)")
       label.font = .systemFont(ofSize: 12)
@@ -403,13 +401,14 @@ final class TextExpansionService {
       label.frame = view.bounds.insetBy(dx: 8, dy: 8)
       view.addSubview(label)
       panel.contentView = view
+      duration = .milliseconds(650)
     }
     feedbackPanel = panel
     panel.orderFrontRegardless()
     feedbackTask = Task {
-      try? await Task.sleep(for: .milliseconds(highlight ? 350 : 650))
+      try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
-      if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      if tintFrame == nil && !reduceMotion {
         NSAnimationContext.runAnimationGroup({ context in
           context.duration = 0.12
           panel.animator().alphaValue = 0
@@ -418,6 +417,70 @@ final class TextExpansionService {
       }
       panel.orderOut(nil)
     }
+  }
+}
+
+enum PassingTint {
+  static let sweepDuration: TimeInterval = 0.32
+
+  static func singleLineBounds(for text: String, at location: Int, querying bounds: (CFRange) -> CGRect?) -> CGRect? {
+    guard let first = text.first, !text.contains(where: \.isNewline) else { return nil }
+    let length = text.utf16.count
+    let firstLength = String(first).utf16.count
+    guard let full = bounds(CFRange(location: location, length: length)),
+          full.minX.isFinite, full.maxX.isFinite, full.minY.isFinite, full.maxY.isFinite,
+          full.width > 0, full.height > 2 else { return nil }
+    if firstLength == length { return full }
+
+    // An AX range spanning a wrap can return a union of several lines. Compare it with the first grapheme.
+    guard let firstBounds = bounds(CFRange(location: location, length: firstLength)),
+          abs(full.minY - firstBounds.minY) <= 1, abs(full.maxY - firstBounds.maxY) <= 1 else { return nil }
+    return full
+  }
+
+  static func frame(for bounds: CGRect, screenTop: CGFloat) -> CGRect {
+    CGRect(x: bounds.minX, y: screenTop - bounds.maxY + 1, width: bounds.width, height: bounds.height * 0.28)
+  }
+
+  @MainActor
+  static func configure(_ panel: NSPanel, reduceMotion: Bool) {
+    panel.hasShadow = false
+    let view = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
+    let track = CALayer()
+    track.frame = view.bounds
+    track.cornerRadius = 1.5
+    track.masksToBounds = true
+    view.wantsLayer = true
+    view.layer?.addSublayer(track)
+    panel.contentView = view
+
+    let dark = panel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    let blue = NSColor(srgbRed: 102.0 / 255, green: 138.0 / 255, blue: 198.0 / 255, alpha: dark ? 0.32 : 0.26)
+    let periwinkle = NSColor(srgbRed: 141.0 / 255, green: 128.0 / 255, blue: 192.0 / 255, alpha: dark ? 0.30 : 0.24)
+    let band = CAGradientLayer()
+    band.startPoint = CGPoint(x: 0, y: 0.5)
+    band.endPoint = CGPoint(x: 1, y: 0.5)
+    track.addSublayer(band)
+
+    if reduceMotion {
+      let opacity = dark ? 0.22 : 0.20
+      band.frame = track.bounds
+      band.colors = [blue.withAlphaComponent(opacity).cgColor, periwinkle.withAlphaComponent(opacity).cgColor]
+      return
+    }
+
+    let width = min(track.bounds.width * 0.45, 80)
+    band.bounds = CGRect(x: 0, y: 0, width: width, height: track.bounds.height)
+    band.position = CGPoint(x: track.bounds.width + width / 2, y: track.bounds.midY)
+    band.colors = [blue.withAlphaComponent(0).cgColor, blue.cgColor,
+                   periwinkle.cgColor, periwinkle.withAlphaComponent(0).cgColor]
+    band.locations = [0, 0.38, 0.65, 1]
+    let sweep = CABasicAnimation(keyPath: "position.x")
+    sweep.fromValue = -width / 2
+    sweep.toValue = band.position.x
+    sweep.duration = sweepDuration
+    sweep.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    band.add(sweep, forKey: "sweep")
   }
 }
 

@@ -22,7 +22,6 @@ struct SnippetsSettingsPane: View {
   @State private var editorLoaded = false
   @State private var isNew = true
   @State private var replacingTest = false
-  @State private var testHighlighted = false
 
   @Default(.textExpansionEnabled) private var enabled
   @Default(.expansionSound) private var sound
@@ -161,7 +160,6 @@ struct SnippetsSettingsPane: View {
               TextField("Type \(draft.abbreviation)\(draft.waitsForSpace ? " then Space" : "")", text: $testText, axis: .vertical)
                 .lineLimit(2...5)
                 .textFieldStyle(.roundedBorder)
-                .background(testHighlighted ? Color.accentColor.opacity(0.15) : .clear)
                 .onChange(of: testText) { old, new in
                   guard !replacingTest, new.count > old.count, validation == nil else { return }
                   var matcher = SnippetMatcher()
@@ -202,7 +200,7 @@ struct SnippetsSettingsPane: View {
       DisclosureGroup("Expansion feedback") {
         HStack(spacing: 20) {
         Picker("Visual feedback", selection: $feedback) {
-          Text("Subtle highlight").tag("highlight")
+          Text("Passing tint").tag("highlight")
           Text("Confirmation badge").tag("badge")
           Text("Off").tag("off")
         }.frame(width: 290)
@@ -348,10 +346,6 @@ struct SnippetsSettingsPane: View {
   private func testFeedback() {
     testResult = "Expanded · \(draft.name)"
     if sound { service.playExpansionSound() }
-    if feedback == "highlight" {
-      testHighlighted = true
-      Task { try? await Task.sleep(for: .milliseconds(400)); testHighlighted = false }
-    }
   }
 
   private func exportSnippets() {

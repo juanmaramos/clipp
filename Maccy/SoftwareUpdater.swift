@@ -5,44 +5,45 @@ import Sparkle
 class SoftwareUpdater: NSObject, SPUUpdaterDelegate {
   static let shared = SoftwareUpdater()
   let isDevelopmentBuild = Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true
+  var allowsUpdateChecks: Bool {
+    !isDevelopmentBuild && !CommandLine.arguments.contains("enable-testing") &&
+      !CommandLine.arguments.contains("development-preview")
+  }
+  var isPrepared: Bool { updaterController != nil }
 
   var automaticallyChecksForUpdates = false {
     didSet {
+      guard allowsUpdateChecks, let updater, updater.automaticallyChecksForUpdates != automaticallyChecksForUpdates else { return }
       updater.automaticallyChecksForUpdates = automaticallyChecksForUpdates
     }
   }
 
-  private var updater: SPUUpdater { updaterController.updater }
+  private var updater: SPUUpdater? { updaterController?.updater }
   @ObservationIgnored
   private var automaticallyChecksForUpdatesObservation: NSKeyValueObservation?
 
   @ObservationIgnored
-  private lazy var updaterController = SPUStandardUpdaterController(
-    startingUpdater: !isDevelopmentBuild && !CommandLine.arguments.contains("enable-testing"),
-    updaterDelegate: self,
-    userDriverDelegate: nil
-  )
+  private var updaterController: SPUStandardUpdaterController?
 
-  override init() {
-    super.init()
-    automaticallyChecksForUpdatesObservation = updater.observe(
-      \.automaticallyChecksForUpdates,
-      options: [.initial, .new, .old]
-    ) { [weak self] updater, change in
-      guard change.newValue != change.oldValue else {
-        return
-      }
+  func start() {
+    guard updaterController == nil else { return }
+    let controller = SPUStandardUpdaterController(startingUpdater: allowsUpdateChecks,
+                                                  updaterDelegate: self, userDriverDelegate: nil)
+    updaterController = controller
+    guard allowsUpdateChecks else { return }
 
-      let enabled = updater.automaticallyChecksForUpdates
+    automaticallyChecksForUpdates = controller.updater.automaticallyChecksForUpdates
+    automaticallyChecksForUpdatesObservation = controller.updater.observe(\.automaticallyChecksForUpdates) { [weak self] _, _ in
       Task { @MainActor [weak self] in
-        self?.automaticallyChecksForUpdates = enabled
+        guard let self, let updater = self.updater else { return }
+        self.automaticallyChecksForUpdates = updater.automaticallyChecksForUpdates
       }
     }
   }
 
   func checkForUpdates() {
-    guard !isDevelopmentBuild else { return }
-    updater.checkForUpdates()
+    guard allowsUpdateChecks else { return }
+    updater?.checkForUpdates()
   }
 
   nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {

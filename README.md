@@ -90,7 +90,7 @@ If expansion stops, check the status in **Settings → Snippets** and confirm bo
 
 Use **Try this shortcut** to preview a draft inside settings. Use the picker’s **Snippets** filter to insert a snippet manually, including one whose automatic shortcut is disabled. Personal example placeholders start disabled.
 
-Typed expansion preserves the previous clipboard unless something newer is copied during insertion. **Expansion feedback** offers a subtle highlight, a badge, or no visual feedback, plus an optional soft pop. Undo behavior and text-field support depend on the destination app.
+Typed expansion preserves the previous clipboard unless something newer is copied during insertion. **Expansion feedback** offers Passing tint, a badge, or no visual feedback, plus an optional soft pop. Passing tint uses a badge when the destination app cannot confirm the insertion’s single-line bounds. Undo behavior and text-field support depend on the destination app.
 
 ## Time saved
 
