@@ -2,6 +2,14 @@
 
 All notable changes to Clipp will be documented in this file.
 
+## 2.7.6
+
+- Match shifted punctuation in typed shortcuts using the active keyboard layout.
+- Return a recoverable error for invalid clipboard history positions in Shortcuts and export images to separate temporary files.
+- Show Passing tint along inserted snippet text, with a brief stationary cue when Reduce Motion is on.
+- Start Sparkle when Clipp launches so automatic checks work without opening Settings.
+- Update Sparkle to 2.10.1 for security fixes and sign releases with the tool from the same Sparkle package used to build Clipp.
+
 ## 2.7.5 — 2026-10-09
 
 - Move keyboard event matching onto a dedicated runloop so a stalled main thread cannot block ordinary key and shortcut dispatch while expansion is idle.
