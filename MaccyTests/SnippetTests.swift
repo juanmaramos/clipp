@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Defaults
+import QuartzCore
 import SwiftData
 import XCTest
 @testable import Clipp
@@ -662,6 +663,78 @@ final class SnippetTests: XCTestCase {
     snippet.content = "{{clipboard}}{{clipboard}}"
     XCTAssertNil(SnippetTemplate.render(snippet, clipboard: String(repeating: "x", count: 60_000)))
     XCTAssertEqual(SnippetTemplate.render(snippet, clipboard: "text"), "texttext")
+  }
+
+  func testPassingTintUsesOnlyTheBottomOfTheInsertedTextBounds() throws {
+    let bounds = CGRect(x: 75, y: 120, width: 172, height: 18)
+    let frame = PassingTint.frame(for: bounds, screenTop: 900)
+    XCTAssertEqual(frame.minX, 75)
+    XCTAssertEqual(frame.minY, 763)
+    XCTAssertEqual(frame.width, 172)
+    XCTAssertEqual(frame.height, 5.04, accuracy: 0.001)
+
+    let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel.appearance = NSAppearance(named: .aqua)
+    PassingTint.configure(panel, reduceMotion: false)
+
+    XCTAssertFalse(panel.canBecomeKey)
+    XCTAssertFalse(panel.hasShadow)
+    let clip = try XCTUnwrap(panel.contentView?.layer?.sublayers?.first)
+    XCTAssertTrue(clip.masksToBounds)
+    let band = try XCTUnwrap(clip.sublayers?.first as? CAGradientLayer)
+    XCTAssertEqual(band.bounds.width, 77.4, accuracy: 0.001)
+    XCTAssertEqual(band.locations, [0, 0.38, 0.65, 1])
+    let colors = try XCTUnwrap(band.colors as? [CGColor])
+    XCTAssertEqual(colors.count, 4)
+    for (color, opacity) in zip(colors, [CGFloat(0), 0.26, 0.24, 0]) {
+      XCTAssertEqual(color.alpha, opacity, accuracy: 0.001)
+    }
+
+    let sweep = try XCTUnwrap(band.animation(forKey: "sweep") as? CABasicAnimation)
+    XCTAssertEqual(sweep.keyPath, "position.x")
+    XCTAssertEqual(sweep.duration, 0.32)
+    XCTAssertEqual(try XCTUnwrap(sweep.fromValue as? CGFloat) + band.bounds.width / 2, 0, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(sweep.toValue as? CGFloat) - band.bounds.width / 2, clip.bounds.width, accuracy: 0.001)
+  }
+
+  func testPassingTintWithReduceMotionUsesAStationaryGradient() throws {
+    let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 120, height: 6),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel.appearance = NSAppearance(named: .darkAqua)
+    PassingTint.configure(panel, reduceMotion: true)
+    let clip = try XCTUnwrap(panel.contentView?.layer?.sublayers?.first)
+    let band = try XCTUnwrap(clip.sublayers?.first as? CAGradientLayer)
+    XCTAssertEqual(band.frame, clip.bounds)
+    XCTAssertNil(band.animation(forKey: "sweep"))
+    let colors = try XCTUnwrap(band.colors as? [CGColor])
+    XCTAssertEqual(colors.count, 2)
+    for color in colors { XCTAssertEqual(color.alpha, 0.22, accuracy: 0.001) }
+  }
+
+  func testPassingTintRejectsWrappedOrUncertainAccessibilityBounds() {
+    let address = "🐈 mail"
+    let firstGraphemeBounds = CGRect(x: 60, y: 120, width: 18, height: 18)
+    let lineBounds = CGRect(x: 60, y: 120, width: 60, height: 18)
+    var queriedLengths = [Int]()
+    let singleLine = PassingTint.singleLineBounds(for: address, at: 9) { range in
+      XCTAssertEqual(range.location, 9)
+      queriedLengths.append(range.length)
+      return range.length == 2 ? firstGraphemeBounds : lineBounds
+    }
+    XCTAssertEqual(singleLine, lineBounds)
+    XCTAssertEqual(queriedLengths, [7, 2])
+
+    let wrappedBounds = CGRect(x: 40, y: 120, width: 100, height: 36)
+    XCTAssertNil(PassingTint.singleLineBounds(for: address, at: 9) { range in
+      range.length == 2 ? firstGraphemeBounds : wrappedBounds
+    })
+    XCTAssertNil(PassingTint.singleLineBounds(for: address, at: 9) { range in
+      range.length == 2 ? nil : lineBounds
+    })
+    XCTAssertNil(PassingTint.singleLineBounds(for: "line 1\nline 2", at: 9) { _ in
+      XCTFail("Explicitly multiline text does not need Accessibility bounds")
+      return wrappedBounds
+    })
   }
 
   func testImportExportPersistenceAndConflictIsAtomic() throws {
