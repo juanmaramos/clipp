@@ -47,7 +47,7 @@ struct StorageSettingsPane: View {
 
       LabeledContent {
         HStack {
-          HStack(spacing: 4) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
             TextField("", value: $size, formatter: sizeFormatter)
               .multilineTextAlignment(.trailing)
               .frame(width: 80)

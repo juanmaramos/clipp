@@ -82,7 +82,7 @@ struct AppearanceSettingsPane: View {
 
       LabeledContent(String(localized: "ImageHeight", table: "AppearanceSettings")) {
         HStack {
-          HStack(spacing: 4) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
             TextField("", value: $imageHeight, formatter: imageHeightFormatter)
               .multilineTextAlignment(.trailing)
               .frame(width: 120)
@@ -100,7 +100,7 @@ struct AppearanceSettingsPane: View {
 
       LabeledContent(String(localized: "PreviewDelay", table: "AppearanceSettings")) {
         HStack {
-          HStack(spacing: 4) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
             TextField("", value: $previewDelay, formatter: previewDelayFormatter)
               .multilineTextAlignment(.trailing)
               .frame(width: 120)
