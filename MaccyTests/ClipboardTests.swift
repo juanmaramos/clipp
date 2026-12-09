@@ -78,19 +78,24 @@ class ClipboardTests: XCTestCase {
     waitForExpectations(timeout: 2)
   }
 
-  func testDoesNotIgnoreRTF() {
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    let rtf = NSAttributedString(string: "foo").rtf(
-      from: NSRange(0...2),
-      documentAttributes: [:]
-    )
-    pasteboard.declareTypes([.rtf], owner: nil)
-    pasteboard.setData(rtf, forType: .rtf)
-    waitForExpectations(timeout: 2)
+  @MainActor
+  func testDoesNotIgnoreRTF() throws {
+    let text = NSAttributedString(string: "foo")
+    let rtf = try XCTUnwrap(text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]))
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let clipboard = Clipboard(pasteboard: board)
+    var captured: [Data?] = []
+    clipboard.onNewCopy { captured.append($0.rtfData) }
+
+    let item = NSPasteboardItem()
+    XCTAssertTrue(item.setData(rtf, forType: .rtf))
+    board.clearContents()
+    XCTAssertTrue(board.writeObjects([item]))
+    XCTAssertNotEqual(board.changeCount, clipboard.changeCount)
+    clipboard.checkForChangesInPasteboard()
+
+    XCTAssertEqual(captured, [rtf])
   }
 
   func testDoesNotIgnoreHTML() {
