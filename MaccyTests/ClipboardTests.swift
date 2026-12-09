@@ -2,10 +2,15 @@ import XCTest
 import Defaults
 @testable import Clipp
 
+private final class TestClipboard: Clipboard {
+  override var sourceApp: NSRunningApplication? { .current }
+}
+
 // swiftlint:disable type_body_length
 class ClipboardTests: XCTestCase {
-  let clipboard = Clipboard.shared
-  let pasteboard = Clipboard.shared.pasteboard
+  private let clipboard = TestClipboard(pasteboard: .withUniqueName())
+  private var pasteboard: NSPasteboard { clipboard.pasteboard }
+  private var captured: [HistoryItem] = []
   let image = NSImage(named: "NSInfo")!
   let coloredString = NSAttributedString(string: "foo",
                                          attributes: [.foregroundColor: NSColor.red])
@@ -13,7 +18,6 @@ class ClipboardTests: XCTestCase {
   let dynamicType = NSPasteboard.PasteboardType(rawValue: "dyn.ah62d4qmxhk4d425try1g44pdsm11g55gsu1e82xnqzv")
   let customType = NSPasteboard.PasteboardType(rawValue: "org.maccy.ConfidentialType")
   let fileURLType = NSPasteboard.PasteboardType.fileURL
-  let htmlType = NSPasteboard.PasteboardType.html
   let rtfType = NSPasteboard.PasteboardType.rtf
   let stringType = NSPasteboard.PasteboardType.string
   let tiffType = NSPasteboard.PasteboardType.tiff
@@ -22,189 +26,158 @@ class ClipboardTests: XCTestCase {
 
   let savedEnabledTypes = Defaults[.enabledPasteboardTypes]
   let savedIgnoreEvents = Defaults[.ignoreEvents]
+  let savedIgnoreOnlyNextEvent = Defaults[.ignoreOnlyNextEvent]
   let savedIgnoreAllAppsExceptListed = Defaults[.ignoreAllAppsExceptListed]
   let savedIgnoredApps = Defaults[.ignoredApps]
   let savedIgnoredPasteboardTypes = Defaults[.ignoredPasteboardTypes]
+  let savedIgnoreRegexp = Defaults[.ignoreRegexp]
 
   override func setUp() {
     super.setUp()
+    Defaults[.enabledPasteboardTypes] = Defaults.Keys.enabledPasteboardTypes.defaultValue
     Defaults[.ignoreAllAppsExceptListed] = false
     Defaults[.ignoreEvents] = false
+    Defaults[.ignoreOnlyNextEvent] = false
+    Defaults[.ignoredApps] = []
+    Defaults[.ignoredPasteboardTypes] = Defaults.Keys.ignoredPasteboardTypes.defaultValue
+    Defaults[.ignoreRegexp] = []
+    clipboard.onNewCopy { [weak self] in self?.captured.append($0) }
   }
 
   override func tearDown() {
-    super.tearDown()
+    pasteboard.releaseGlobally()
     Defaults[.enabledPasteboardTypes] = savedEnabledTypes
     Defaults[.ignoreEvents] = savedIgnoreEvents
-    Defaults[.ignoreOnlyNextEvent] = false
+    Defaults[.ignoreOnlyNextEvent] = savedIgnoreOnlyNextEvent
     Defaults[.ignoreAllAppsExceptListed] = savedIgnoreAllAppsExceptListed
     Defaults[.ignoredApps] = savedIgnoredApps
     Defaults[.ignoredPasteboardTypes] = savedIgnoredPasteboardTypes
-    clipboard.clearHooks()
+    Defaults[.ignoreRegexp] = savedIgnoreRegexp
+    super.tearDown()
   }
 
+  @MainActor
   func testChangesListenerAndAddHooks() {
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (_: HistoryItem) in
+    let interval = Defaults[.clipboardCheckInterval]
+    // Keep the host application's shared clipboard observer from starting a second timer.
+    Defaults.withoutPropagation { Defaults[.clipboardCheckInterval] = 0.05 }
+    defer { Defaults.withoutPropagation { Defaults[.clipboardCheckInterval] = interval } }
+
+    let hookExpectation = expectation(description: "Polling delivers the copied text")
+    clipboard.onNewCopy { item in
+      XCTAssertEqual(item.text, "bar")
       hookExpectation.fulfill()
-    })
+    }
     clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+    defer { clipboard.stop() }
+    writeText("bar")
+    waitForExpectations(timeout: 5)
+    XCTAssertEqual(captured.map(\.text), ["bar"])
   }
 
+  @MainActor
   func testIgnoreStringWithOnlySpaces() {
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString(" ", forType: .string)
-    waitForExpectations(timeout: 2)
+    writeText(" ")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
+  @MainActor
   func testIgnoreStringWithOnlyNewlines() {
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("\n", forType: .string)
-    waitForExpectations(timeout: 2)
+    writeText("\n")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
   @MainActor
   func testDoesNotIgnoreRTF() throws {
     let text = NSAttributedString(string: "foo")
     let rtf = try XCTUnwrap(text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]))
-    let board = NSPasteboard.withUniqueName()
-    defer { board.releaseGlobally() }
-    let clipboard = Clipboard(pasteboard: board)
-    var captured: [Data?] = []
-    clipboard.onNewCopy { captured.append($0.rtfData) }
-
     let item = NSPasteboardItem()
     XCTAssertTrue(item.setData(rtf, forType: .rtf))
-    board.clearContents()
-    XCTAssertTrue(board.writeObjects([item]))
-    XCTAssertNotEqual(board.changeCount, clipboard.changeCount)
-    clipboard.checkForChangesInPasteboard()
-
-    XCTAssertEqual(captured, [rtf])
+    writeItems([item])
+    captureChange()
+    XCTAssertEqual(captured.map(\.rtfData), [rtf])
   }
 
+  @MainActor
   func testDoesNotIgnoreHTML() {
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
+    let html = "<p>foo</p>"
     pasteboard.declareTypes([.html], owner: nil)
-    pasteboard.setString("foo", forType: .html)
-    waitForExpectations(timeout: 2)
+    XCTAssertTrue(pasteboard.setString(html, forType: .html))
+    captureChange()
+    XCTAssertEqual(captured.map(\.htmlData), [Data(html.utf8)])
   }
 
+  @MainActor
   func testIgnoreEventsIsEnabled() {
     Defaults[.ignoreEvents] = true
-
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("foo", forType: .string)
-    waitForExpectations(timeout: 2)
+    writeText("foo")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
+  @MainActor
   func testIgnoreOnlyNextEventIsEnabled() {
     Defaults[.ignoreEvents] = true
     Defaults[.ignoreOnlyNextEvent] = true
-
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("foo", forType: .string)
-    waitForExpectations(timeout: 2)
-
+    writeText("foo")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
     XCTAssertTrue(Defaults[.ignoreEvents])
     XCTAssertFalse(Defaults[.ignoreOnlyNextEvent])
   }
 
-  func testIgnoreApplication() {
-    Defaults[.ignoredApps] = [NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""]
+  @MainActor
+  func testIgnoreApplication() throws {
+    Defaults[.ignoredApps] = [try XCTUnwrap(clipboard.sourceApp?.bundleIdentifier)]
+    writeText("blocked")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
 
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+    Defaults[.ignoredApps] = ["com.example.OtherApp"]
+    writeText("allowed")
+    captureChange()
+    XCTAssertEqual(captured.map(\.text), ["allowed"])
   }
 
-  func testIgnoreAllApplicationsExcept() {
+  @MainActor
+  func testIgnoreAllApplicationsExcept() throws {
     Defaults[.ignoreAllAppsExceptListed] = true
-    Defaults[.ignoredApps] = [NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""]
+    Defaults[.ignoredApps] = ["com.example.OtherApp"]
+    writeText("blocked")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
 
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string], owner: nil)
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+    Defaults[.ignoredApps] = [try XCTUnwrap(clipboard.sourceApp?.bundleIdentifier)]
+    writeText("allowed")
+    captureChange()
+    XCTAssertEqual(captured.map(\.text), ["allowed"])
   }
 
+  @MainActor
   func testIgnoreTransientTypes() {
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string, transientType], owner: nil)
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+    writeText("bar", with: [transientType])
+    XCTAssertTrue(pasteboard.types?.contains(transientType) == true)
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
+  @MainActor
   func testIgnoreCustomTypes() {
     Defaults[.ignoredPasteboardTypes] = [customType.rawValue]
-
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.string, customType], owner: nil)
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+    writeText("bar", with: [customType])
+    XCTAssertTrue(pasteboard.types?.contains(customType) == true)
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
+  @MainActor
   func testIgnoreCopiesWithUnknownTypes() {
-    let hookExpectation = expectation(description: "Hook is called")
-    hookExpectation.isInverted = true
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
     pasteboard.declareTypes([unknownType], owner: nil)
-    pasteboard.setString(" ", forType: unknownType)
-    waitForExpectations(timeout: 2)
+    XCTAssertTrue(pasteboard.setString(" ", forType: unknownType))
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
   }
 
   @MainActor
@@ -251,18 +224,10 @@ class ClipboardTests: XCTestCase {
   @MainActor
   func testHandlesItemsWithoutData() throws {
     Defaults[.enabledPasteboardTypes] = [.fileURL, .string]
-    let board = NSPasteboard.withUniqueName()
-    defer { board.releaseGlobally() }
-    let clipboard = Clipboard(pasteboard: board)
-    var captured: [HistoryItem] = []
-    clipboard.onNewCopy { captured.append($0) }
+    writeText("bar", with: [.fileURL])
+    captureChange()
 
-    board.declareTypes([.fileURL, .string], owner: nil)
-    XCTAssertTrue(board.setString("bar", forType: .string))
-    XCTAssertNotEqual(board.changeCount, clipboard.changeCount)
-    clipboard.checkForChangesInPasteboard()
-
-    let item = try XCTUnwrap(board.pasteboardItems?.first)
+    let item = try XCTUnwrap(pasteboard.pasteboardItems?.first)
     XCTAssertTrue(Set(item.types).isSuperset(of: [.fileURL, .string]))
     XCTAssertNil(item.data(forType: .fileURL))
     XCTAssertEqual(item.string(forType: .string), "bar")
@@ -273,65 +238,67 @@ class ClipboardTests: XCTestCase {
     XCTAssertTrue(savedItem.fileURLs.isEmpty)
   }
 
-  func testMergesMultipleItems() {
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (item: HistoryItem) in
-      XCTAssertEqual(
-        Set(item.contents.map({ $0.type })),
-        Set([self.tiffType.rawValue, self.stringType.rawValue])
-      )
-      hookExpectation.fulfill()
-    })
-
+  @MainActor
+  func testMergesMultipleItems() throws {
     let item1 = NSPasteboardItem()
-    item1.setString("foo", forType: .string)
+    XCTAssertTrue(item1.setString("foo", forType: .string))
     let item2 = NSPasteboardItem()
-    item2.setData(image.tiffRepresentation!, forType: .tiff)
+    let imageData = try XCTUnwrap(image.tiffRepresentation)
+    XCTAssertTrue(item2.setData(imageData, forType: .tiff))
+    writeItems([item1, item2])
+    captureChange()
 
-    clipboard.start()
-    pasteboard.clearContents()
-    pasteboard.writeObjects([item1, item2])
-
-    waitForExpectations(timeout: 2)
+    XCTAssertEqual(captured.count, 1)
+    let savedItem = try XCTUnwrap(captured.first)
+    XCTAssertEqual(savedItem.text, "foo")
+    XCTAssertEqual(savedItem.imageData, imageData)
+    XCTAssertEqual(Set(savedItem.contents.map(\.type)), [tiffType.rawValue, stringType.rawValue])
   }
 
+  @MainActor
   func testRemovesDisabledTypes() {
     Defaults[.enabledPasteboardTypes] = [.fileURL]
-
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (item: HistoryItem) in
-      XCTAssertEqual(item.contents.map({ $0.type }), [self.fileURLType.rawValue])
-      hookExpectation.fulfill()
-    })
-
     let item = NSPasteboardItem()
-    item.setString("foo", forType: .string)
-    item.setData(image.tiffRepresentation!, forType: .tiff)
-    item.setData("file://foo.bar".data(using: .utf8)!, forType: .fileURL)
+    let fileURL = Data("file://foo.bar".utf8)
+    XCTAssertTrue(item.setString("foo", forType: .string))
+    XCTAssertTrue(item.setData(image.tiffRepresentation!, forType: .tiff))
+    XCTAssertTrue(item.setData(fileURL, forType: .fileURL))
+    writeItems([item])
+    captureChange()
 
-    clipboard.start()
-    pasteboard.clearContents()
-    pasteboard.writeObjects([item])
-
-    waitForExpectations(timeout: 2)
+    XCTAssertEqual(captured.map { $0.contents.map(\.type) }, [[fileURLType.rawValue]])
+    XCTAssertEqual(captured.first?.contents.first?.value, fileURL)
   }
 
+  @MainActor
   func testRemovesDynamicTypes() {
-    let hookExpectation = expectation(description: "Hook is called")
-    clipboard.onNewCopy({ (item: HistoryItem) in
-      XCTAssertEqual(item.contents.map({ $0.type }), [self.stringType.rawValue])
-      hookExpectation.fulfill()
-    })
-
     let item = NSPasteboardItem()
-    item.setString("foo", forType: .string)
-    item.setData("".data(using: .utf8)!, forType: dynamicType)
+    XCTAssertTrue(item.setString("foo", forType: .string))
+    XCTAssertTrue(item.setData(Data(), forType: dynamicType))
+    writeItems([item])
+    captureChange()
 
-    clipboard.start()
+    XCTAssertEqual(captured.map(\.text), ["foo"])
+    XCTAssertEqual(captured.map { $0.contents.map(\.type) }, [[stringType.rawValue]])
+  }
+
+  private func writeText(_ text: String, with additionalTypes: [NSPasteboard.PasteboardType] = [],
+                         file: StaticString = #filePath, line: UInt = #line) {
+    pasteboard.declareTypes([.string] + additionalTypes, owner: nil)
+    XCTAssertTrue(pasteboard.setString(text, forType: .string), file: file, line: line)
+  }
+
+  private func writeItems(_ items: [NSPasteboardItem], file: StaticString = #filePath, line: UInt = #line) {
     pasteboard.clearContents()
-    pasteboard.writeObjects([item])
+    XCTAssertTrue(pasteboard.writeObjects(items), file: file, line: line)
+  }
 
-    waitForExpectations(timeout: 2)
+  @MainActor
+  private func captureChange(file: StaticString = #filePath, line: UInt = #line) {
+    let newChangeCount = pasteboard.changeCount
+    XCTAssertNotEqual(newChangeCount, clipboard.changeCount, file: file, line: line)
+    clipboard.checkForChangesInPasteboard()
+    XCTAssertEqual(clipboard.changeCount, newChangeCount, file: file, line: line)
   }
 }
 // swiftlint:enable type_body_length

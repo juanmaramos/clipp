@@ -33,7 +33,7 @@ class Clipboard {
   private var enabledTypes: Set<NSPasteboard.PasteboardType> { Defaults[.enabledPasteboardTypes] }
   private var disabledTypes: Set<NSPasteboard.PasteboardType> { supportedTypes.subtracting(enabledTypes) }
 
-  private var sourceApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+  var sourceApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
 
   init(pasteboard: NSPasteboard = CommandLine.arguments.contains("enable-testing") ? .withUniqueName() : .general) {
     self.pasteboard = pasteboard
@@ -42,10 +42,6 @@ class Clipboard {
 
   func onNewCopy(_ hook: @escaping OnNewCopyHook) {
     onNewCopyHooks.append(hook)
-  }
-
-  func clearHooks() {
-    onNewCopyHooks = []
   }
 
   func contains(_ item: HistoryItem) -> Bool {
@@ -60,7 +56,7 @@ class Clipboard {
   }
 
   func start() {
-    timer?.invalidate()
+    stop()
     timer = Timer.scheduledTimer(
       timeInterval: Defaults[.clipboardCheckInterval],
       target: self,
@@ -68,6 +64,11 @@ class Clipboard {
       userInfo: nil,
       repeats: true
     )
+  }
+
+  func stop() {
+    timer?.invalidate()
+    timer = nil
   }
 
   func restart() {
