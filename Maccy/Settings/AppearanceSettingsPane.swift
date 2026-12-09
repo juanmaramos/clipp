@@ -82,21 +82,37 @@ struct AppearanceSettingsPane: View {
 
       LabeledContent(String(localized: "ImageHeight", table: "AppearanceSettings")) {
         HStack {
-          TextField("", value: $imageHeight, formatter: imageHeightFormatter)
-            .frame(width: 120)
-            .help(Text("ImageHeightTooltip", tableName: "AppearanceSettings"))
+          HStack(spacing: 4) {
+            TextField("", value: $imageHeight, formatter: imageHeightFormatter)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 120)
+              .accessibilityLabel(Text("ImageHeight", tableName: "AppearanceSettings"))
+              .help(Text("ImageHeightTooltip", tableName: "AppearanceSettings"))
+            Text(String(localized: "ImageHeightUnit", defaultValue: "pt", table: "AppearanceSettings"))
+              .foregroundStyle(.secondary)
+              .frame(minWidth: 20, alignment: .leading)
+          }
           Stepper("", value: $imageHeight, in: 1...200)
             .labelsHidden()
+            .accessibilityLabel(Text("ImageHeight", tableName: "AppearanceSettings"))
         }
       }
 
       LabeledContent(String(localized: "PreviewDelay", table: "AppearanceSettings")) {
         HStack {
-          TextField("", value: $previewDelay, formatter: previewDelayFormatter)
-            .frame(width: 120)
-            .help(Text("PreviewDelayTooltip", tableName: "AppearanceSettings"))
+          HStack(spacing: 4) {
+            TextField("", value: $previewDelay, formatter: previewDelayFormatter)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 120)
+              .accessibilityLabel(Text("PreviewDelay", tableName: "AppearanceSettings"))
+              .help(Text("PreviewDelayTooltip", tableName: "AppearanceSettings"))
+            Text(String(localized: "PreviewDelayUnit", defaultValue: "ms", table: "AppearanceSettings"))
+              .foregroundStyle(.secondary)
+              .frame(minWidth: 20, alignment: .leading)
+          }
           Stepper("", value: $previewDelay, in: 200...3000)
             .labelsHidden()
+            .accessibilityLabel(Text("PreviewDelay", tableName: "AppearanceSettings"))
         }
       }
 

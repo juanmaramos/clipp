@@ -7,6 +7,11 @@ struct GeneralSettingsPane: View {
   private let notificationsURL = URL(
     string: "x-apple.systempreferences:com.apple.preference.notifications?id=\(Bundle.main.bundleIdentifier ?? "")"
   )
+  private let searchMatchingHelp = String(
+    localized: "SearchMatchingHelp",
+    defaultValue: "Fuzzy finds approximate matches. Contains, then fuzzy uses them only when nothing contains your search.",
+    table: "GeneralSettings"
+  )
 
   @Default(.searchMode) private var searchMode
   @Default(.pasteByDefault) private var pasteByDefault
@@ -63,7 +68,17 @@ struct GeneralSettingsPane: View {
         }
         Picker(selection: $searchMode) {
           ForEach(Search.Mode.allCases) { mode in Text(mode.description) }
-        } label: { Text("Search", tableName: "GeneralSettings") }
+        } label: {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Search", tableName: "GeneralSettings")
+            Text(searchMatchingHelp)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .accessibilityLabel(Text("Search", tableName: "GeneralSettings"))
+        .accessibilityHint(Text(searchMatchingHelp))
       }
       Section {
         Picker("When selecting an item", selection: $pasteByDefault) {

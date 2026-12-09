@@ -8,6 +8,15 @@ struct StorageSettingsPane: View {
   @Default(.enabledPasteboardTypes) private var enabledTypes
   @State private var exclusionsShown = false
 
+  private let historyLimitHelp = String(localized: "HistoryLimitHelp", defaultValue: "Pins don’t count toward this limit.",
+                                       table: "StorageSettings")
+
+  private var historyLimitUnit: String {
+    size == 1
+      ? String(localized: "HistoryLimitSingleUnit", defaultValue: "item", table: "StorageSettings")
+      : String(localized: "HistoryLimitUnit", defaultValue: "items", table: "StorageSettings")
+  }
+
   private let sizeFormatter: NumberFormatter = {
     let formatter = NumberFormatter()
     formatter.minimum = 1
@@ -36,14 +45,28 @@ struct StorageSettingsPane: View {
           .fixedSize(horizontal: false, vertical: true)
       }
 
-      LabeledContent(String(localized: "Size", table: "StorageSettings")) {
+      LabeledContent {
         HStack {
-          TextField("", value: $size, formatter: sizeFormatter)
-            .frame(width: 80)
-            .help(Text("SizeTooltip", tableName: "StorageSettings"))
+          HStack(spacing: 4) {
+            TextField("", value: $size, formatter: sizeFormatter)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 80)
+              .accessibilityLabel(Text("Size", tableName: "StorageSettings"))
+              .help(Text("SizeTooltip", tableName: "StorageSettings"))
+            Text(historyLimitUnit)
+              .foregroundStyle(.secondary)
+          }
           Stepper("", value: $size, in: 1...999)
             .labelsHidden()
-
+            .accessibilityLabel(Text("Size", tableName: "StorageSettings"))
+        }
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Size", tableName: "StorageSettings")
+          Text(historyLimitHelp)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
       }
 

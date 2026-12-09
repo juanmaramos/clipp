@@ -12,6 +12,7 @@ All notable changes to Clipp will be documented in this file.
 - Add creator credit and a project link to About Clipp and General settings.
 - Explain what pins save, how to add them, and what you can edit in Pins settings.
 - Simplify the Search field and Menu bar icon controls in Appearance.
+- Clarify history limits, preview settings, search matching, and app capture rules.
 
 ## 2.7.5 — 2026-10-09
 

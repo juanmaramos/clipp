@@ -5,14 +5,15 @@
 "Open" = "Open clipboard history";
 "OpenTooltip" = "Global shortcut for opening the clipboard picker";
 "Pin" = "Pin Item";
-"PinTooltip" = "Keep item at top permanently";
+"PinTooltip" = "Keep this item in Pins.";
 "Delete" = "Delete Item";
 "DeleteTooltip" = "Remove item from history";
 "Behavior" = "Behavior:";
 "PasteAutomatically" = "Paste automatically";
 "PasteWithoutFormatting" = "Paste without formatting";
 "Modifiers" = "Customize the behavior when selecting item:\n• Select with %@ pressed to copy item.\n• Select with %@ pressed to copy and paste item.\n• Select with %@ pressed to copy, clear formatting, and paste item.";
-"Search" = "Search:";
+"Search" = "Search matching";
+"SearchMatchingHelp" = "Fuzzy finds approximate matches. Contains, then fuzzy uses them only when nothing contains your search.";
 "Exact" = "Exact";
 "Fuzzy" = "Fuzzy";
 "Regex" = "Regular expressions";
