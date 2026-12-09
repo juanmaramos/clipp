@@ -79,7 +79,7 @@ class AppState: Sendable {
 
     if let item = history.items.first(where: { $0.id == item }) {
       history.selectedItem = item
-    } else if let item = footer.items.first(where: { $0.id == item }) {
+    } else if let item = footer.visibleItems.first(where: { $0.id == item }) {
       footer.selectedItem = item
     }
   }
@@ -130,12 +130,7 @@ class AppState: Sendable {
     if let item = history.selectedItem, history.items.contains(item) {
       history.select(item)
     } else if let item = footer.selectedItem {
-      // TODO: Use item.suppressConfirmation, but it's not updated!
-      if item.confirmation != nil, Defaults[.suppressClearAlert] == false {
-        item.showConfirmation = true
-      } else {
-        item.action()
-      }
+      if footer.visibleItems.contains(item) { item.requestAction() }
     } else {
       Clipboard.shared.copy(history.searchQuery)
       history.searchQuery = ""
@@ -162,9 +157,9 @@ class AppState: Sendable {
         selectFromKeyboardNavigation(nextItem.id)
       }
     } else if let selectedItem = footer.selectedItem {
-      if let nextItem = footer.items.filter(\.isVisible).item(before: selectedItem) {
+      if let nextItem = footer.visibleItems.item(before: selectedItem) {
         selectFromKeyboardNavigation(nextItem.id)
-      } else if selectedItem == footer.items.first(where: \.isVisible),
+      } else if selectedItem == footer.visibleItems.first,
                 let nextItem = history.items.last(where: \.isVisible) {
         selectFromKeyboardNavigation(nextItem.id)
       }
@@ -177,18 +172,18 @@ class AppState: Sendable {
       if let nextItem = history.items.filter(\.isVisible).item(after: selectedItem) {
         selectFromKeyboardNavigation(nextItem.id)
       } else if selectedItem == history.items.filter(\.isVisible).last,
-                let nextItem = footer.items.first(where: \.isVisible) {
+                let nextItem = footer.visibleItems.first {
         selectFromKeyboardNavigation(nextItem.id)
       }
     } else if let selectedItem = footer.selectedItem {
-      if let nextItem = footer.items.filter(\.isVisible).item(after: selectedItem) {
+      if let nextItem = footer.visibleItems.item(after: selectedItem) {
         selectFromKeyboardNavigation(nextItem.id)
       } else if allowCycle {
         // End of footer; cycle to the beginning
         highlightFirst()
       }
     } else {
-      selectFromKeyboardNavigation(footer.items.first(where: \.isVisible)?.id)
+      selectFromKeyboardNavigation(footer.visibleItems.first?.id)
     }
   }
 
@@ -196,15 +191,15 @@ class AppState: Sendable {
     if showingSnippets { selectedSnippetID = snippetResults.last?.id; return }
     if let selectedItem = history.selectedItem {
       if selectedItem == history.items.filter(\.isVisible).last,
-         let nextItem = footer.items.first(where: \.isVisible) {
+         let nextItem = footer.visibleItems.first {
         selectFromKeyboardNavigation(nextItem.id)
       } else {
         selectFromKeyboardNavigation(history.items.last(where: \.isVisible)?.id)
       }
     } else if footer.selectedItem != nil {
-      selectFromKeyboardNavigation(footer.items.last(where: \.isVisible)?.id)
+      selectFromKeyboardNavigation(footer.visibleItems.last?.id)
     } else {
-      selectFromKeyboardNavigation(footer.items.first(where: \.isVisible)?.id)
+      selectFromKeyboardNavigation(footer.visibleItems.first?.id)
     }
   }
 

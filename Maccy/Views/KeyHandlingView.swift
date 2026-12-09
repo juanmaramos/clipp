@@ -49,32 +49,8 @@ struct KeyHandlingView<Content: View>: View {
         }
 
         switch keyChord {
-        case .clearHistory:
-          if let item = appState.footer.items.first(where: { $0.title == "clear" }),
-             item.confirmation != nil,
-             let suppressConfirmation = item.suppressConfirmation {
-            if suppressConfirmation.wrappedValue {
-              item.action()
-            } else {
-              item.showConfirmation = true
-            }
-            return .handled
-          } else {
-            return .ignored
-          }
-        case .clearHistoryAll:
-          if let item = appState.footer.items.first(where: { $0.title == "clear_all" }),
-             item.confirmation != nil,
-             let suppressConfirmation = item.suppressConfirmation {
-            if suppressConfirmation.wrappedValue {
-              item.action()
-            } else {
-              item.showConfirmation = true
-            }
-            return .handled
-          } else {
-            return .ignored
-          }
+        case .clearHistory, .clearHistoryAll:
+          return appState.footer.handleClearShortcut(keyChord) ? .handled : .ignored
         case .clearSearch:
           searchQuery = ""
           return .handled

@@ -38,7 +38,6 @@
 "NotifyOnCopy" = "Show notifications when copying";
 "ShowRecentCopyInMenuBar" = "Show recent copy next to menu icon";
 "ShowSearchField" = "Search field";
-"ShowTitleBeforeSearchField" = "Show app name";
 "ShowApplicationIcons" = "Show application icons";
 "ShowFooter" = "Show bottom actions";
 "OpenPreferencesWarning" = "Press Command-Comma to open Settings when bottom actions are hidden.";

@@ -23,7 +23,7 @@ class FooterItem: Equatable, Identifiable {
   var showConfirmation: Bool = false
   var suppressConfirmation: Binding<Bool>?
   var isVisible: Bool = true
-  var action: () -> Void
+  private let action: @MainActor () -> Void
 
   init(
     title: String,
@@ -31,7 +31,7 @@ class FooterItem: Equatable, Identifiable {
     help: LocalizedStringKey? = nil,
     confirmation: Confirmation? = nil,
     suppressConfirmation: Binding<Bool>? = nil,
-    action: @escaping () -> Void
+    action: @escaping @MainActor () -> Void
   ) {
     self.title = title
     self.shortcuts = shortcuts
@@ -39,5 +39,20 @@ class FooterItem: Equatable, Identifiable {
     self.confirmation = confirmation
     self.suppressConfirmation = suppressConfirmation
     self.action = action
+  }
+
+  @MainActor
+  func requestAction() {
+    if confirmation != nil && suppressConfirmation?.wrappedValue != true {
+      showConfirmation = true
+    } else {
+      action()
+    }
+  }
+
+  @MainActor
+  func confirmAction() {
+    showConfirmation = false
+    action()
   }
 }

@@ -168,9 +168,6 @@ struct AppearanceSettingsPane: View {
         }
         .accessibilityLabel(Text("ShowSearchField", tableName: "AppearanceSettings"))
         .accessibilityHint(Text(searchFieldHelp))
-        Defaults.Toggle(key: .showTitle) {
-          Text("ShowTitleBeforeSearchField", tableName: "AppearanceSettings")
-        }
         Defaults.Toggle(key: .showApplicationIcons) {
           Text("ShowApplicationIcons", tableName: "AppearanceSettings")
         }
