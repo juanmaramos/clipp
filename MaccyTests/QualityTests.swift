@@ -194,4 +194,98 @@ final class QualityTests: XCTestCase {
     XCTAssertTrue(history.items.isEmpty)
     XCTAssertNil(history.selectedItem)
   }
+
+  @MainActor
+  func testClearHistoryAndPinsWaitsForConfirmationEvenWhenOrdinaryClearIsSuppressed() {
+    let previousSuppression = Defaults[.suppressClearAlert]
+    defer { Defaults[.suppressClearAlert] = previousSuppression }
+    Defaults[.suppressClearAlert] = true
+    var clears = 0
+    let item = Footer(clearAll: { clears += 1 }).clearHistoryAndPins
+
+    item.requestAction()
+    XCTAssertTrue(item.showConfirmation)
+    XCTAssertNil(item.suppressConfirmation)
+    XCTAssertEqual(clears, 0)
+    item.showConfirmation = false // The dialog dismisses without calling the destructive button.
+    XCTAssertEqual(clears, 0)
+
+    item.requestAction()
+    item.confirmAction()
+    XCTAssertFalse(item.showConfirmation)
+    XCTAssertEqual(clears, 1)
+    XCTAssertTrue(Defaults[.suppressClearAlert])
+  }
+
+  @MainActor
+  func testOrdinaryClearStillRespectsItsSuppressionSetting() {
+    let previousSuppression = Defaults[.suppressClearAlert]
+    defer { Defaults[.suppressClearAlert] = previousSuppression }
+    var clears = 0
+    let footer = Footer(clear: { clears += 1 })
+
+    Defaults[.suppressClearAlert] = false
+    XCTAssertTrue(footer.handleClearShortcut(KeyChord(.delete, [.command, .option])))
+    XCTAssertTrue(footer.clearHistory.showConfirmation)
+    XCTAssertEqual(clears, 0)
+    footer.clearHistory.confirmAction()
+    XCTAssertEqual(clears, 1)
+
+    Defaults[.suppressClearAlert] = true
+    XCTAssertTrue(footer.handleClearShortcut(KeyChord(.delete, [.command, .option])))
+    XCTAssertFalse(footer.clearHistory.showConfirmation)
+    XCTAssertEqual(clears, 2)
+  }
+
+  @MainActor
+  func testClearHistoryAndPinsShortcutKeepsConfirmationAfterShiftIsReleased() {
+    let previousSuppression = Defaults[.suppressClearAlert]
+    defer { Defaults[.suppressClearAlert] = previousSuppression }
+    Defaults[.suppressClearAlert] = true
+    var clears = 0
+    let footer = Footer(clearAll: { clears += 1 })
+
+    _ = footer.updateClearAction(for: [.shift])
+    footer.selectedItem = footer.clearHistoryAndPins
+    let chord = KeyChord(.delete, [.command, .option, .shift])
+    XCTAssertTrue(footer.handleClearShortcut(chord))
+    XCTAssertEqual(footer.updateClearAction(for: []), footer.clearHistory.id)
+    XCTAssertFalse(footer.clearHistoryAndPins.isVisible)
+    XCTAssertTrue(footer.clearHistoryAndPins.showConfirmation)
+    XCTAssertEqual(clears, 0)
+    footer.clearHistoryAndPins.confirmAction()
+    XCTAssertEqual(clears, 1)
+  }
+
+  @MainActor
+  func testReturnOnSelectedClearHistoryAndPinsRequestsConfirmation() {
+    let app = AppState.shared
+    let previousHistory = app.history
+    let previousFooter = app.footer
+    let previousSelection = app.selection
+    let previousMode = app.showingSnippets
+    let previousSuppression = Defaults[.suppressClearAlert]
+    let previousFooterVisibility = Defaults[.showFooter]
+    defer {
+      Defaults[.suppressClearAlert] = previousSuppression
+      Defaults[.showFooter] = previousFooterVisibility
+      app.history = previousHistory
+      app.footer = previousFooter
+      app.showingSnippets = previousMode
+      app.selection = previousSelection
+    }
+    Defaults[.suppressClearAlert] = true
+    Defaults[.showFooter] = true
+    var clears = 0
+    app.history = History()
+    app.footer = Footer(clearAll: { clears += 1 })
+    app.showingSnippets = false
+    _ = app.footer.updateClearAction(for: [.shift])
+    app.selection = app.footer.about.id
+    app.highlightNext()
+    XCTAssertEqual(app.footer.selectedItem, app.footer.clearHistoryAndPins)
+    app.select()
+    XCTAssertTrue(app.footer.clearHistoryAndPins.showConfirmation)
+    XCTAssertEqual(clears, 0)
+  }
 }

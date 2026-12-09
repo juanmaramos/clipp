@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SearchFieldView: View {
-  var placeholder: LocalizedStringKey
+  var placeholder: String
   @Binding var query: String
 
   @Environment(AppState.self) private var appState
@@ -45,8 +45,8 @@ struct SearchFieldView: View {
 
 #Preview {
   return List {
-    SearchFieldView(placeholder: "search_placeholder", query: .constant(""))
-    SearchFieldView(placeholder: "search_placeholder", query: .constant("search"))
+    SearchFieldView(placeholder: "Search history…", query: .constant(""))
+    SearchFieldView(placeholder: "Search snippets…", query: .constant("search"))
   }
   .frame(width: 300)
   .environment(\.locale, .init(identifier: "en"))

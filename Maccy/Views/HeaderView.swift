@@ -8,15 +8,14 @@ struct HeaderView: View {
   @Environment(AppState.self) private var appState
   @Environment(\.scenePhase) private var scenePhase
 
-  @Default(.showTitle) private var showTitle
+  private var searchPlaceholder: String {
+    appState.showingSnippets
+      ? String(localized: "search_snippets_placeholder", defaultValue: "Search snippets…")
+      : String(localized: "search_placeholder", defaultValue: "Search history…")
+  }
 
   var body: some View {
     HStack {
-      if showTitle {
-        Text("Clipp")
-          .foregroundStyle(.secondary)
-      }
-
       Menu {
         Button("Clipboard history") { appState.showingSnippets = false; appState.popup.needsResize = true }
         Button("Snippets") { appState.showingSnippets = true; appState.popup.needsResize = true }
@@ -36,7 +35,7 @@ struct HeaderView: View {
       .fixedSize()
       .help(appState.showingSnippets ? "Showing snippets" : "Showing clipboard history")
 
-      SearchFieldView(placeholder: "search_placeholder", query: $searchQuery)
+      SearchFieldView(placeholder: searchPlaceholder, query: $searchQuery)
         .focused($searchFocused)
         .frame(maxWidth: .infinity)
         .opacity(appState.searchVisible ? 1 : 0)

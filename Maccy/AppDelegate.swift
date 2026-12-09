@@ -182,7 +182,7 @@ enum PreferencesMigration {
       ]
       for (key, value) in previousDefaults where saved[key] == nil { defaults.set(value, forKey: key) }
     }
-    for (oldKey, newKey) in [("hideFooter", "showFooter"), ("hideSearch", "showSearch"), ("hideTitle", "showTitle")] {
+    for (oldKey, newKey) in [("hideFooter", "showFooter"), ("hideSearch", "showSearch")] {
       if let oldValue = saved[oldKey] as? Bool, saved[newKey] == nil { defaults.set(!oldValue, forKey: newKey) }
       defaults.removeObject(forKey: oldKey)
     }
