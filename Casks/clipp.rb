@@ -1,6 +1,6 @@
 cask "clipp" do
-  version "2.7.7,69"
-  sha256 "e898cecdcc66877da0d6fafd353da22a3b25d03e08b557ba9aa0ba6a85e75022"
+  version "2.7.8,70"
+  sha256 "b153461049682e77c54da55bcb63ba0b97753e430447c591da1c68ac515aa662"
 
   url "https://github.com/juanmaramos/clipp/releases/download/v#{version.before_comma}-build.#{version.after_comma}/Clipp.zip"
   name "Clipp"
