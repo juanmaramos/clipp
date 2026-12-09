@@ -248,17 +248,29 @@ class ClipboardTests: XCTestCase {
     XCTAssertNil(pasteboard.data(forType: .rtf))
   }
 
-  func testHandlesItemsWithoutData() {
-    let hookExpectation = expectation(description: "Hook is called")
-    pasteboard.clearContents()
-    clipboard.onNewCopy({ (_: HistoryItem) in
-      hookExpectation.fulfill()
-    })
-    clipboard.start()
-    pasteboard.declareTypes([.fileURL, .string], owner: nil)
-    // fileURL is left without data
-    pasteboard.setString("bar", forType: .string)
-    waitForExpectations(timeout: 2)
+  @MainActor
+  func testHandlesItemsWithoutData() throws {
+    Defaults[.enabledPasteboardTypes] = [.fileURL, .string]
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let clipboard = Clipboard(pasteboard: board)
+    var captured: [HistoryItem] = []
+    clipboard.onNewCopy { captured.append($0) }
+
+    board.declareTypes([.fileURL, .string], owner: nil)
+    XCTAssertTrue(board.setString("bar", forType: .string))
+    XCTAssertNotEqual(board.changeCount, clipboard.changeCount)
+    clipboard.checkForChangesInPasteboard()
+
+    let item = try XCTUnwrap(board.pasteboardItems?.first)
+    XCTAssertTrue(Set(item.types).isSuperset(of: [.fileURL, .string]))
+    XCTAssertNil(item.data(forType: .fileURL))
+    XCTAssertEqual(item.string(forType: .string), "bar")
+
+    XCTAssertEqual(captured.count, 1)
+    let savedItem = try XCTUnwrap(captured.first)
+    XCTAssertEqual(savedItem.text, "bar")
+    XCTAssertTrue(savedItem.fileURLs.isEmpty)
   }
 
   func testMergesMultipleItems() {
