@@ -4,4 +4,4 @@
 "Content" = "Content";
 "ContentIsNotText" = "Non-editable content (image or file)";
 "RichTextEditWarning" = "Editing will discard all formatting.";
-"PinCustomizationDescription" = "You can customize the hotkey, title, and content of any pinned item. To edit, double-click the item and enter a new value.\nPlease note that only plain text can be changed.";
+"PinCustomizationDescription" = "Pins save clipboard items you paste often, such as addresses and standard replies.\nTo add one, open clipboard history, right-click an item, and choose Pin.\nYou can edit its key, title, and text here. Images and files cannot be edited.";
