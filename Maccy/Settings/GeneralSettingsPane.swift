@@ -89,10 +89,16 @@ struct GeneralSettingsPane: View {
                     copyModifier, pasteModifier, pasteWithoutFormatting))
           .fixedSize(horizontal: false, vertical: true)
       }
-      if let notificationsURL {
-        Section {
+      Section {
+        if let notificationsURL {
           Link(destination: notificationsURL) { Text("NotificationsAndSounds", tableName: "GeneralSettings") }
         }
+      } footer: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Made by Juan M. Ramos").foregroundStyle(.secondary)
+          Link("View project on GitHub", destination: URL(string: "https://github.com/juanmaramos/clipp")!)
+        }
+        .font(.caption)
       }
     }
     .formStyle(.grouped)
