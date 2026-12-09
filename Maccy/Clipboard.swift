@@ -195,7 +195,8 @@ class Clipboard {
       return
     }
 
-    if let sourceAppBundle = sourceApp?.bundleIdentifier, shouldIgnore(sourceAppBundle) {
+    let sourceAppBundle = sourceApp?.bundleIdentifier
+    if shouldIgnore(sourceAppBundle) {
       return
     }
 
@@ -243,7 +244,7 @@ class Clipboard {
       catch { Storage.shared.errorMessage = "Could not save clipboard item: \(error.localizedDescription)"; return }
     }
 
-    historyItem.application = sourceApp?.bundleIdentifier
+    historyItem.application = sourceAppBundle
     historyItem.title = historyItem.generateTitle()
 
     onNewCopyHooks.forEach({ $0(historyItem) })
@@ -257,12 +258,9 @@ class Clipboard {
       !types.isDisjoint(with: ignoredTypes)
   }
 
-  private func shouldIgnore(_ sourceAppBundle: String) -> Bool {
-    if Defaults[.ignoreAllAppsExceptListed] {
-      return !Defaults[.ignoredApps].contains(sourceAppBundle)
-    } else {
-      return Defaults[.ignoredApps].contains(sourceAppBundle)
-    }
+  private func shouldIgnore(_ sourceAppBundle: String?) -> Bool {
+    let isListed = sourceAppBundle.map { Defaults[.ignoredApps].contains($0) } ?? false
+    return Defaults[.ignoreAllAppsExceptListed] ? !isListed : isListed
   }
 
   private func shouldIgnore(_ item: NSPasteboardItem) -> Bool {

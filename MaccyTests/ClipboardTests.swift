@@ -3,7 +3,13 @@ import Defaults
 @testable import Clipp
 
 private final class TestClipboard: Clipboard {
-  override var sourceApp: NSRunningApplication? { .current }
+  var reportedSourceApp: NSRunningApplication? = .current
+  private(set) var sourceAppReads = 0
+
+  override var sourceApp: NSRunningApplication? {
+    sourceAppReads += 1
+    return reportedSourceApp
+  }
 }
 
 // swiftlint:disable type_body_length
@@ -143,16 +149,41 @@ class ClipboardTests: XCTestCase {
 
   @MainActor
   func testIgnoreAllApplicationsExcept() throws {
+    let app = try XCTUnwrap(clipboard.reportedSourceApp?.bundleIdentifier)
     Defaults[.ignoreAllAppsExceptListed] = true
     Defaults[.ignoredApps] = ["com.example.OtherApp"]
     writeText("blocked")
     captureChange()
     XCTAssertTrue(captured.isEmpty)
 
-    Defaults[.ignoredApps] = [try XCTUnwrap(clipboard.sourceApp?.bundleIdentifier)]
+    Defaults[.ignoredApps] = [app]
     writeText("allowed")
     captureChange()
     XCTAssertEqual(captured.map(\.text), ["allowed"])
+    XCTAssertEqual(captured.map(\.application), [app])
+    XCTAssertEqual(clipboard.sourceAppReads, 2)
+  }
+
+  @MainActor
+  func testIgnoreUnknownApplicationWhenOnlyListedAppsAreAllowed() throws {
+    Defaults[.ignoreAllAppsExceptListed] = true
+    Defaults[.ignoredApps] = [try XCTUnwrap(clipboard.reportedSourceApp?.bundleIdentifier)]
+    clipboard.reportedSourceApp = nil
+
+    writeText("blocked")
+    captureChange()
+    XCTAssertTrue(captured.isEmpty)
+  }
+
+  @MainActor
+  func testAcceptUnknownApplicationWhenListedAppsAreExcluded() {
+    Defaults[.ignoredApps] = ["com.example.OtherApp"]
+    clipboard.reportedSourceApp = nil
+
+    writeText("allowed")
+    captureChange()
+    XCTAssertEqual(captured.map(\.text), ["allowed"])
+    XCTAssertEqual(captured.map(\.application), [nil])
   }
 
   @MainActor
